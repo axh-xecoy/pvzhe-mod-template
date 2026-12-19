@@ -16,8 +16,8 @@ class HostProbeTests(unittest.TestCase):
     def setUpClass(cls):
         sdks = subprocess.run(["dotnet", "--list-sdks"], check=True, capture_output=True,
                               text=True, encoding="utf-8", errors="replace").stdout
-        if not any(line.lstrip().startswith("9.") for line in sdks.splitlines()):
-            raise unittest.SkipTest("HostProbe integration requires the .NET 9 SDK")
+        if not any(line.lstrip().startswith("10.") for line in sdks.splitlines()):
+            raise unittest.SkipTest("HostProbe integration requires the .NET 10 SDK")
         cls.temp = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.temp.name)
         # An isolated output also avoids contending with a development/runtime build.
@@ -28,14 +28,14 @@ class HostProbeTests(unittest.TestCase):
         cls.fixture.mkdir()
         (cls.fixture / "Fixture.csproj").write_text(
             '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
-            '<TargetFramework>net9.0</TargetFramework>'
+            '<TargetFramework>net10.0</TargetFramework>'
             '<AssemblyName>PlantsVsZombies</AssemblyName>'
             '</PropertyGroup></Project>', encoding="utf-8")
         (cls.fixture / "Types.cs").write_text("""
 namespace PVZHE.ModEditor.ModSystem {
     public interface IXWModRuntimeEntry {}
-    public class XWModRuntimeApi {}
-    public class XWModManifest {}
+    public class XWModRuntimeApi { public const int CurrentVersion = 3; }
+    public class XWModManifest { public const int CurrentSchemaVersion = 3; }
 }
 public enum SampleKind { First = 2, Second = 7 }
 public class ProbeExample {
@@ -47,8 +47,8 @@ public class ProbeExample {
         for project in (cls.probe / "HostProbe.csproj", cls.fixture / "Fixture.csproj"):
             subprocess.run(["dotnet", "build", str(project), "-c", "Release", "--nologo"],
                            check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        cls.executable = cls.probe / "bin/Release/net9.0/HostProbe.dll"
-        cls.references = cls.fixture / "bin/Release/net9.0"
+        cls.executable = cls.probe / "bin/Release/net10.0/HostProbe.dll"
+        cls.references = cls.fixture / "bin/Release/net10.0"
 
     @classmethod
     def tearDownClass(cls):
@@ -58,6 +58,9 @@ public class ProbeExample {
         result = subprocess.run(["dotnet", str(self.executable), str(self.references), *args],
                                 check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return json.loads(result.stdout)
+
+    def test_detects_host_runtime_from_assembly_reference(self):
+        self.assertEqual(self.query()["runtimeMajor"], 10)
 
     def test_method_details_distinguish_static_defaults_and_reference_parameters(self):
         entry = self.query("--types", "ProbeExample")[0]

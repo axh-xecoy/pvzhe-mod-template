@@ -102,7 +102,8 @@ def run(normal=False):
         sources=[EXAMPLE/'Entry.cs',EXAMPLE/'Verification/Smoke.cs',ROOT/'components/RuntimeUi/DragLayout.cs']
         for p in sources:shutil.copyfile(p,build/p.name)
         refs=ROOT/'.work/references'
-        (build/'Audit.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'+''.join(
+        tfm = mod.game_framework()
+        (build/'Audit.csproj').write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>{tfm}</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'+''.join(
             f'<Reference Include="{n}"><HintPath>{escape(str(refs/(n+".dll")))}</HintPath><Private>false</Private></Reference>' for n in ['PlantsVsZombies','GodotSharp'])+'</ItemGroup></Project>',encoding='utf-8')
         subprocess.run(['dotnet','build',str(build/'Audit.csproj'),'-c','Release','--nologo'],check=True)
         packages=[]
@@ -114,7 +115,7 @@ def run(normal=False):
             package=build/(mod_id+'.pmod');packages.append(package)
             with zipfile.ZipFile(package,'w',zipfile.ZIP_DEFLATED) as z:
                 z.writestr('mod.json',json.dumps(manifest,ensure_ascii=False));z.writestr('Assets/ui-layout.json',json.dumps(defaults))
-                z.write(build/'bin/Release/net9.0/Audit.dll','Runtime/ModAssembly.dll')
+                z.write(build/f'bin/Release/{tfm}/Audit.dll','Runtime/ModAssembly.dll')
         runtime=test('drag-layout',package_path=packages[0],additional_packages=packages[1:],driver_code=DRIVER,
                      runtime_dir=run_dir/'runtime',user_args=['--drag-audit'],required_markers=['DRAG_AUDIT_PASS:'])
         text=(runtime/'game.log').read_text(encoding='utf-8')

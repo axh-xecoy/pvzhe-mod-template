@@ -23,7 +23,7 @@ class AttackLabRecipes(unittest.TestCase):
         self.assertEqual(expected,[s==2 or s==1 and age>=.5 for s,age in values])
         with tempfile.TemporaryDirectory() as temporary:
             path=Path(temporary);shutil.copyfile(ROOT/'examples/AttackLab/WebGuidance.cs',path/'WebGuidance.cs')
-            (path/'Test.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>')
+            (path/'Test.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>')
             (path/'Program.cs').write_text('''using AttackLab;
 foreach(double s in new double[]{0,1,2})
 foreach(double age in new double[]{0,.49,.5,.51,1})

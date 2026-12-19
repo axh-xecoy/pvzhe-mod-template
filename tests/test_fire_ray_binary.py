@@ -13,7 +13,7 @@ class FireRayBinaryTests(unittest.TestCase):
             root = Path(temp)
             host = root / 'host'; host.mkdir()
             app = root / 'app'; app.mkdir()
-            props = '<TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>'
+            props = '<TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>'
             (host / 'Host.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>' + props + '</PropertyGroup></Project>', encoding='utf-8')
             (app / 'App.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>' + props + '</PropertyGroup><ItemGroup><ProjectReference Include="../host/Host.csproj" /></ItemGroup></Project>', encoding='utf-8')
             source = Path(__file__).resolve().parents[1] / 'examples/SuperGatling/FireRayQuery.cs'
@@ -36,14 +36,14 @@ try {
             first = 'AabbRay2DResource ray,int flags,int index'
             host_code(first, 'return new() {Value=flags+index};')
             run('build', app / 'App.csproj', '-c', 'Release', '--nologo')
-            output = app / 'bin/Release/net9.0'; binary = (output / 'App.dll').read_bytes()
+            output = app / 'bin/Release/net10.0'; binary = (output / 'App.dll').read_bytes()
             self.assertIn('QUERY_PASS', run(output / 'App.dll'))
             host_code(first + ',bool combatTargetsOnly=false', 'return new() {Value=combatTargetsOnly ? -1 : flags+index};')
             run('build', host / 'Host.csproj', '-c', 'Release', '--nologo')
-            shutil.copyfile(host / 'bin/Release/net9.0/Host.dll', output / 'Host.dll')
+            shutil.copyfile(host / 'bin/Release/net10.0/Host.dll', output / 'Host.dll')
             self.assertEqual((output / 'App.dll').read_bytes(), binary)
             self.assertIn('QUERY_PASS', run(output / 'App.dll'))
             host_code('AabbRay2DResource ray,int flags', 'return new() {Value=flags};')
             run('build', host / 'Host.csproj', '-c', 'Release', '--nologo')
-            shutil.copyfile(host / 'bin/Release/net9.0/Host.dll', output / 'Host.dll')
+            shutil.copyfile(host / 'bin/Release/net10.0/Host.dll', output / 'Host.dll')
             self.assertIn('UNSUPPORTED_REJECTED', run(output / 'App.dll'))

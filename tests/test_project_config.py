@@ -46,6 +46,14 @@ class ProjectConfigTests(unittest.TestCase):
                 self.write_config(root)
                 self.assertEqual(mod.build_target(), (project, "MyMod"))
 
+    def test_prepared_framework(self):
+        for tfm in ("net9.0", "net10.0"):
+            with patch.object(mod, "verify_references", return_value={"targetFramework": tfm}):
+                self.assertEqual(mod.game_framework(), tfm)
+        for evidence in ({}, {"targetFramework": "net11.0"}):
+            with patch.object(mod, "verify_references", return_value=evidence), self.assertRaises(ValueError):
+                mod.game_framework()
+
     def test_build_packages_selected_assembly_and_records_origin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -53,10 +61,13 @@ class ProjectConfigTests(unittest.TestCase):
             project.parent.mkdir(parents=True)
             project.write_text("<Project />")
             self.write_config(root)
-            output = project.parent / "bin/Release/net9.0/MyMod.dll"
+            output = project.parent / "bin/Release/net10.0/MyMod.dll"
             output.parent.mkdir(parents=True)
             output.write_bytes(b"MZ-selected-assembly")
-            wrong = root / "src/HelloMod/bin/Release/net9.0/HelloMod.dll"
+            stale = project.parent / "bin/Release/net9.0/MyMod.dll"
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"MZ-old-game-build")
+            wrong = root / "src/HelloMod/bin/Release/net10.0/HelloMod.dll"
             wrong.parent.mkdir(parents=True)
             wrong.write_bytes(b"MZ-wrong-default")
             manifest = {"id": "test.project", "name": "Project", "author": "Tester", "version": "0.1.0",
@@ -65,7 +76,7 @@ class ProjectConfigTests(unittest.TestCase):
             package = dist / "test.project.pmod"
             with patch.multiple(mod, ROOT=root, DIST=dist, PACKAGE=package, EXAMPLE="hello-world"), \
                     patch.object(mod, "manifest", return_value=manifest), \
-                    patch.object(mod, "verify_references", return_value={}), \
+                    patch.object(mod, "verify_references", return_value={"targetFramework": "net10.0"}), \
                     patch.object(mod, "probe_build"), patch.object(mod, "run") as run:
                 mod.build(SimpleNamespace())
                 self.assertEqual(run.call_args_list[0].args[2], project)

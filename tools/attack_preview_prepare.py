@@ -1,5 +1,6 @@
 """Prepare local release-bound assets, reusing the PCK/DLL hash cache."""
 import argparse
+import mod
 import os
 import re
 import json
@@ -52,7 +53,8 @@ def _prepare(output, plant="PlantPeaShooterSingle", target="ZombieNormal"):
         for p in source_files: shutil.copyfile(p, run/p.name)
         refs = work / "references"
         project = run / "Capture.csproj"
-        project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'+''.join(
+        tfm = mod.game_framework()
+        project.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>{tfm}</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup>'+''.join(
             f'<Reference Include="{name}"><HintPath>{escape(str(refs/(name+".dll")))}</HintPath><Private>false</Private></Reference>' for name in ("PlantsVsZombies", "GodotSharp"))+'</ItemGroup></Project>', encoding="utf-8")
         subprocess.run(["dotnet", "build", str(project), "-c", "Release", "--nologo"], check=True)
         package = run / "attack-preview-capture.pmod"
@@ -63,7 +65,7 @@ def _prepare(output, plant="PlantPeaShooterSingle", target="ZombieNormal"):
             archive.writestr("mod.json", json.dumps(manifest))
             archive.writestr("capture.json", json.dumps(settings))
             archive.write(source.parent/"level.json", "level.json")
-            archive.write(run / "bin/Release/net9.0/Capture.dll", "Runtime/ModAssembly.dll")
+            archive.write(run / f"bin/Release/{tfm}/Capture.dll", "Runtime/ModAssembly.dll")
         runtime = test(driver_code=DRIVER, package_path=package, runtime_dir=run / "runtime", required_markers=["ATTACK_ASSETS_DONE:"])
         assets.mkdir(parents=True, exist_ok=True)
         records = {}

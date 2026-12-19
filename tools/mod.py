@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work"
 DIST = ROOT / "dist"
 PACKAGE = DIST / "hello-world.pmod"
-PROBE = ROOT / "tools/HostProbe/bin/Release/net9.0/HostProbe.dll"
+PROBE = ROOT / "tools/HostProbe/bin/Release/net10.0/HostProbe.dll"
 EXAMPLE = "hello-world"
 EXAMPLE_DIRS = {"feature-lab": "FeatureLab", "super-gatling": "SuperGatling", "drag-layout": "DragLayout"}
 
@@ -84,6 +84,17 @@ def run(*args, capture=False):
             print(result.stderr, file=sys.stderr)
         result.check_returncode()
     return result.stdout if capture else None
+
+
+def checked_framework(tfm):
+    """Only allow known TFMs in MSBuild input and output paths."""
+    if tfm not in ("net9.0", "net10.0"):
+        raise ValueError("Missing or unsupported game target framework. Run prepare again.")
+    return tfm
+
+
+def game_framework():
+    return checked_framework(verify_references().get("targetFramework"))
 
 
 def probe_build():
@@ -155,6 +166,10 @@ def _prepare(args):
     api = json.loads(run("dotnet", PROBE, refs, capture=True))
     if api["schemaVersion"] < 3 or api["runtimeApiVersion"] < 1:
         raise ValueError("Released Mod API is incompatible with this template")
+    tfm = checked_framework(f"net{api['runtimeMajor']}.0")
+    (refs / "TargetFramework.props").write_text(
+        f"<Project><PropertyGroup><TargetFramework>{tfm}</TargetFramework></PropertyGroup></Project>\n",
+        encoding="utf-8")
     write_json(WORK / "api.json", api)
     write_json(WORK / "pck-index.json", {"format": pack.version, "engine": pack.engine, "entries": pack.entries})
     # project.binary is sufficient for later inspection of user directory settings.
@@ -163,7 +178,7 @@ def _prepare(args):
         (WORK / "release/project.binary").write_bytes(pack.read("project.binary"))
     release = {"gameDir": str(game), "pck": str(pck),
                "pckSha256": sha(pck), "engine": pack.engine, "pckFormat": pack.version,
-               "entryCount": len(pack.entries), "assemblies": identities}
+               "entryCount": len(pack.entries), "targetFramework": tfm, "assemblies": identities}
     if getattr(args, 'environment', None):
         release.update(environmentRoot=str(game), environmentFingerprint=args.environment['fingerprint'])
     write_json(WORK / "release.json", release)
@@ -209,10 +224,10 @@ def build(args):
 def _build(args):
     m = manifest(release=getattr(args, "release", False))
     check_id_conflicts(m, args)
-    verify_references()
+    tfm = game_framework()
     project, assembly = build_target()
     run("dotnet", "build", project, "-c", "Release", "--nologo")
-    dll = project.parent / f"bin/Release/net9.0/{assembly}.dll"
+    dll = project.parent / f"bin/Release/{tfm}/{assembly}.dll"
     probe_build()
     run("dotnet", PROBE, WORK / "references", dll, m["runtimeEntryType"])
     # Explicit allowlist: never archive project/references/bin wholesale.

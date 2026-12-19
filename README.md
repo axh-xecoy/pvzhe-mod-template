@@ -1,6 +1,6 @@
 # PVZHE 最小 Mod 模板
 
-面向玩家与 AI 的 Hello World 项目。当前以**已发布的 Windows C# 游戏 0.34.0**为默认基线，编译自己的 C# DLL，并打包为游戏原生 `.pmod`。保留 game-compatibility.json 中已声明摘要的 0.33.0、0.32.0、0.31.0 与 0.30.0 输入支持，旧版各功能证据按原记录界定；0.34 差异与验收见[升级记录](docs/upgrade-0.34.0.md)。无需游戏源码，也不分发游戏程序集、贴图或解包内容。
+面向玩家与 AI 的 Hello World 项目。当前以**已发布的 Windows C# 游戏 0.35.0**为默认基线，编译自己的 C# DLL，并打包为游戏原生 `.pmod`。保留 game-compatibility.json 中已声明摘要的 0.34.0、0.33.0、0.32.0、0.31.0 与 0.30.0 输入支持，旧版各功能证据按原记录界定；0.35 差异与验收见[升级记录](docs/upgrade-0.35.0.md)。无需游戏源码，也不分发游戏程序集、贴图或解包内容。
 
 示例启用后，在主菜单左上角显示 `Hello World! · PVZHE Mod`，同时记录初始化、全部 Mod 加载完成与 UI 挂载日志。详细兼容依据与实测记录见 [兼容说明](docs/compatibility.md)。
 
@@ -10,12 +10,14 @@
 
 ## 开发环境
 
-- Windows x64；拥有完整的受支持C#发布目录，推荐0.34.0（EXE、PCK、`data_PlantsVsZombies_windows_x86_64/`）。支持的准确摘要见game-compatibility.json，其他发行先分析，不能仅凭同一版本号默认兼容。
-- .NET **9.0 SDK**，最低 9.0.100；`global.json` 允许同一主版本内的最新 feature band。实测 SDK 9.0.316，目标框架 `net9.0`。只装游戏自带运行时不足以编译。
+- Windows x64；拥有完整的受支持C#发布目录，推荐0.35.0（EXE、PCK、`data_PlantsVsZombies_windows_x86_64/`）。支持的准确摘要见game-compatibility.json，其他发行先分析，不能仅凭同一版本号默认兼容。
+- .NET **10.0 SDK**，最低 10.0.100，实测 10.0.405。在模板根目录运行 `dotnet --version` 应显示 10.0.x。游戏自带的运行时无法编译 Mod。
 - Python **3.11+**，实测 3.12；核心构建/解包仅使用标准库。网页运行只需本地浏览器；可选素材捕获及旧版图片位置预览需要 Pillow；游戏内拖拽组件不依赖Python GUI。
 - PowerShell；以下命令在模板根目录执行。若系统使用 `py -3`，将 `python` 替换为 `py -3`。
 
-最小示例不需要安装 Godot 编辑器、导出模板或解包完整游戏工程。发布包携带 `GodotSharp.dll` 与 `PlantsVsZombies.dll`，工具直接使用这两个文件作为编译引用。需要编辑场景时，再安装与发布引擎匹配的 Godot .NET 版本；本次发布 PCK 标记为 **4.7.0**。
+`prepare` 按发行 DLL 自动选择目标框架。0.35 使用 `net10.0`，已支持的 0.30–0.34 仍生成 `net9.0`。两者都用 SDK 10 构建，旧版若缺少 .NET 9 引用包，首次还原需要联网。
+
+最小示例不需要安装 Godot 编辑器、导出模板或解包完整游戏工程。发布包携带 `GodotSharp.dll` 与 `PlantsVsZombies.dll`，工具直接使用这两个文件作为编译引用。需要编辑场景时，再安装与发布引擎匹配的 Godot .NET 版本；本次发布 PCK 标记为 **4.8.0**。
 
 想将经典版或其他改版角色做成 Mod 时，可用新增的资料定位、PAK提取与reanim导入 Skills；它们按需使用用户自己的素材，不是 Hello World 的依赖。转换图片需要可选 Pillow，命令与实测边界见 [经典素材导入实验](docs/classic-import-experiment.md)。
 
@@ -150,7 +152,7 @@ python tools/mod.py extract --pck '游戏完整路径.pck' --prefix 'Asset/Confi
 
 ## 给 AI 的入口
 
-[开发 Wiki](docs/wiki/README.md) 以[0.34增量入口](docs/wiki/updates/0.34.0.md)组织当前差异，沿用未变化的0.30主题正文，涵盖启动、测试关卡、原版组件、战斗服务、资源、设置和构建。AI先匹配当前入口的沿用/覆盖关系，再读任务主题；原页实测标签保留原发行范围，不表示新版全部重验。功能流程仍由Skills引导。
+[开发 Wiki](docs/wiki/README.md) 以[0.35增量入口](docs/wiki/updates/0.35.0.md)组织当前差异，沿用未变化的0.30主题正文，涵盖启动、测试关卡、原版组件、战斗服务、资源、设置和构建。AI先匹配当前入口的沿用/覆盖关系，再读任务主题；原页实测标签保留原发行范围，不表示新版全部重验。功能流程仍由Skills引导。
 
 玩家提出功能需求时，AI 先使用 **pvzhe-mod-guide** 理解意图和上下文。缺少影响用途、位置或行为且无法合理推断的信息时询问；原版组件选择、资源路径和技术接入由 AI 处理。无需玩家主动要求复用组件或知道 Skill 名称。
 
@@ -189,7 +191,7 @@ python -m unittest discover -s tests -v
 ```
 
 - 找不到引用：检查发布版 C# `data_*` 目录或 PCK 中是否含 DLL，重新 `prepare`。
-- .NET SDK 不匹配：安装 9.0 SDK；不要只修改目标框架绕过宿主要求。
+- .NET SDK 不匹配：安装 10.0 SDK，重新执行 `prepare` 和 `build`。旧项目需同步 [csproj 配置](docs/project-configuration.md)，不要沿用旧 DLL。
 - Mod 未出现：核对 `user://Mods`、清单在 ZIP 根目录、扩展名为 `.pmod`。
 - 已出现但未加载：检查启用状态并重启，查看 `ModLoader` 诊断；不要仅以“文件已复制”判定成功。
 - 入口加载失败：检查清单类型全名、API 版本、编译引用和游戏版本，确认 ZIP 内没有 `GodotSharp.dll` 或 `PlantsVsZombies.dll`。

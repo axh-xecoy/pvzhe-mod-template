@@ -7,6 +7,8 @@ AssemblyLoadContext.Default.Resolving += (_, name) =>
     File.Exists(Path.Combine(dir, name.Name + ".dll"))
         ? AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(dir, name.Name + ".dll")) : null;
 var host = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(dir, "PlantsVsZombies.dll"));
+static int RuntimeMajor(Assembly assembly) =>
+    assembly.GetReferencedAssemblies().Single(r => r.Name == "System.Runtime").Version!.Major;
 const string ns = "PVZHE.ModEditor.ModSystem.";
 var contract = host.GetType(ns + "IXWModRuntimeEntry", true)!;
 var api = host.GetType(ns + "XWModRuntimeApi", true)!;
@@ -73,6 +75,8 @@ else if (args.Length > 1 && args[1] == "--find-types")
 else if (args.Length > 1)
 {
     var mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(args[1]));
+    if (RuntimeMajor(mod) != RuntimeMajor(host))
+        throw new InvalidOperationException("Mod and game must target the same .NET major. Rebuild using the prepared TargetFramework.props.");
     var entry = mod.GetType(args[2], true)!;
     if (!contract.IsAssignableFrom(entry) || entry.GetConstructor(Type.EmptyTypes) == null)
         throw new InvalidOperationException("Entry must implement the released host contract with a public empty constructor.");
@@ -82,6 +86,7 @@ else
 {
     Console.WriteLine(JsonSerializer.Serialize(new
     {
+        runtimeMajor = RuntimeMajor(host),
         assemblyVersion = host.GetName().Version?.ToString(),
         runtimeApiVersion = api.GetField("CurrentVersion")!.GetRawConstantValue(),
         schemaVersion = manifest.GetField("CurrentSchemaVersion")!.GetRawConstantValue(),

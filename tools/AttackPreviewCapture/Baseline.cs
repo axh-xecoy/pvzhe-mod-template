@@ -26,15 +26,8 @@ public sealed partial class Entry
     static async Task Wait(SceneTree tree, double seconds) => await tree.ToSignal(tree.CreateTimer(seconds, true, false, true), SceneTreeTimer.SignalName.Timeout);
     async Task Until(SceneTree tree, Func<bool> condition, string stage)
     {
-        var prompts = new HashSet<ulong>();
         for (int i=0; i<240; i++)
         {
-            var prompt = Nodes(tree.Root).OfType<DialogBoxBase>().FirstOrDefault(n => n.GetType().Name=="DialogBoxGamePause");
-            if (prompt != null && prompts.Add(prompt.GetInstanceId()))
-            {
-                if (prompts.Count > 4) throw new Exception("Repeated environment pause");
-                tree.Root.GrabFocus(); prompt.CloseDialog(); context.Log("ATTACK_ENV_PAUSE: closed known environment prompt");
-            }
             if (condition()) return;
             await Wait(tree, .1);
         }
@@ -46,6 +39,14 @@ public sealed partial class Entry
         var profile = Nodes(tree.Root).OfType<DialogBoxNewUser>().Single();
         profile.nameLineEdit.Text = "AttackBaseline"; profile.readyButtonNewUser.EmitSignal(BaseButton.SignalName.Pressed);
         await Until(tree, () => GameSaveManager.Instance.GetUserCurrent()=="AttackBaseline" && !DialogManager.Instance.HasOpenDialogs && !SceneManager.Instance.isLoading, "profile");
+        if (!OS.GetUserDataDir().GetFile().StartsWith("PVZHE Mod Template Test ", StringComparison.Ordinal))
+            throw new InvalidOperationException("Verification requires isolated test data.");
+        var settings = GameSaveManager.Instance;
+        bool background = settings.GetConfigValue("Backgrounder").AsBool();
+        settings.SetConfigValue("Backgrounder", true);
+        if (!settings.GetConfigValue("Backgrounder").AsBool())
+            throw new InvalidOperationException("Backgrounder setting was not applied.");
+        context.Log("ATTACK_BACKGROUND: isolated " + background + " -> true");
         var identity = new XWModLevelIdentity(context.ModId, calibrationCatalog, calibrationLevel.name, "Normal");
         if (!XWModContentCatalog.TryResolve(identity, out var config, out var error)) throw new Exception(error);
         XWModLevelSession.Select(identity); TowerDefenseManager.Instance.currentLevelConfig=config;

@@ -95,7 +95,8 @@ def run(case):
             for source in files:
                 shutil.copyfile(source, build_dir / source.name)
             project = build_dir / "Audit.csproj"
-            project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>SuperGatlingAudit</AssemblyName></PropertyGroup><ItemGroup>' + ''.join(
+            tfm = mod.game_framework()
+            project.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>{tfm}</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>SuperGatlingAudit</AssemblyName></PropertyGroup><ItemGroup>' + ''.join(
                 f'<Reference Include="{name}"><HintPath>{escape(str(refs / (name + ".dll")))}</HintPath><Private>false</Private></Reference>' for name in ("PlantsVsZombies", "GodotSharp")) + '</ItemGroup></Project>', encoding="utf-8")
             subprocess.run(["dotnet", "build", str(project), "-c", "Release", "--nologo"], check=True)
             manifest = json.loads((EXAMPLE / "mod/mod.json").read_text(encoding="utf-8"))
@@ -109,7 +110,7 @@ def run(case):
             package = build_dir / "super-gatling-pea.pmod"
             with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("mod.json", json.dumps(manifest, ensure_ascii=False))
-                archive.write(build_dir / "bin/Release/net9.0/SuperGatlingAudit.dll", "Runtime/ModAssembly.dll")
+                archive.write(build_dir / f"bin/Release/{tfm}/SuperGatlingAudit.dll", "Runtime/ModAssembly.dll")
                 for resource in manifest["resources"]:
                     if resource == "Assets/level.json": archive.writestr(resource, json.dumps(level, ensure_ascii=False))
                     else: archive.write(EXAMPLE / "mod" / resource, resource)

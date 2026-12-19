@@ -182,10 +182,11 @@ def build(run,audit,boundaries=False):
     if audit:
         for source in (HERE/'Verification').glob('*.cs'):shutil.copyfile(source,folder/source.name)
     refs=ROOT/'.work/references'
-    project='<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>AttackLab</AssemblyName></PropertyGroup><ItemGroup>'+''.join(f'<Reference Include="{n}"><HintPath>{escape(str(refs/(n+".dll")))}</HintPath><Private>false</Private></Reference>' for n in ('PlantsVsZombies','GodotSharp'))+'</ItemGroup></Project>'
+    tfm = mod.game_framework()
+    project=f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>{tfm}</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>AttackLab</AssemblyName></PropertyGroup><ItemGroup>'+''.join(f'<Reference Include="{n}"><HintPath>{escape(str(refs/(n+".dll")))}</HintPath><Private>false</Private></Reference>' for n in ('PlantsVsZombies','GodotSharp'))+'</ItemGroup></Project>'
     (folder/'AttackLab.csproj').write_text(project,encoding='utf-8')
     subprocess.run(['dotnet','build',str(folder/'AttackLab.csproj'),'-c','Release','--nologo'],check=True)
-    binary=folder/'bin/Release/net9.0/AttackLab.dll'
+    binary=folder/f'bin/Release/{tfm}/AttackLab.dll'
     if not audit:
         contents=binary.read_bytes()
         for token in ('RunAudit','RunBoundaries','MotionTrace','Births','attack.lab.audit','AuditPlans'):
