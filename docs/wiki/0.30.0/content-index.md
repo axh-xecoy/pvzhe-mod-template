@@ -46,7 +46,7 @@ res:// 路径、UID、.import/.remap 与导入产物需要结合使用；原图�
 prepare 编译 HostProbe 后可运行：
 
 ```powershell
-dotnet tools/HostProbe/bin/Release/net9.0/HostProbe.dll .work/references --types PVZHE.ModEditor.ModSystem.XWModCombatService PVZHE.ModEditor.ModSystem.XWModCharacterService PVZHE.ModEditor.ModSystem.XWModGameServices LevelChoose
+dotnet tools/HostProbe/bin/Release/net10.0/HostProbe.dll .work/references --types PVZHE.ModEditor.ModSystem.XWModCombatService PVZHE.ModEditor.ModSystem.XWModCharacterService PVZHE.ModEditor.ModSystem.XWModGameServices LevelChoose
 ```
 
 输出只包含所指定宿主类型声明的公共成员，不含继承成员或方法体。缺失的方法不能凭 DLL 字符串搜索结果推断可调用；继承成员或 Godot API 需另核对实际类型。公共签名存在也不能证明权限、副作用和事件顺序。

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../.work/references/TargetFramework.props" />
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GameReferenceDir>$(MSBuildThisFileDirectory)../../.work/references</GameReferenceDir>

@@ -47,6 +47,14 @@ public static class Smoke
             Require(context.Settings.Get<bool>("showKills") == !old, "Immediate setting did not apply");
             toggle.EmitSignal(BaseButton.SignalName.Pressed);
             Require(context.Settings.Get<bool>("showKills") == old, "Setting did not restore");
+            if (!OS.GetUserDataDir().GetFile().StartsWith("PVZHE Mod Template Test ", StringComparison.Ordinal))
+                throw new InvalidOperationException("Verification requires isolated test data.");
+            var settings = GameSaveManager.Instance;
+            bool background = settings.GetConfigValue("Backgrounder").AsBool();
+            settings.SetConfigValue("Backgrounder", true);
+            if (!settings.GetConfigValue("Backgrounder").AsBool())
+                throw new InvalidOperationException("Backgrounder setting was not applied.");
+            context.Log("LAB_BACKGROUND: isolated " + background + " -> true");
             level.OpenBrowser();
             await Wait(tree, 4);
             Require(SceneManager.CurrentScene == "LevelChoose", "Mod level browser failed");
@@ -85,19 +93,10 @@ public static class Smoke
             Require(context.Game.Economy.TryGetBalance(out long balance) && balance == 350, "Starting sun must be 300 + 50");
             context.Log("LAB_TEST_BALANCE: " + balance);
             bool resultObserved = false;
-            var handledPauses = new HashSet<ulong>();
             // 订阅在 Initialize 才能建立；结果证据由常驻入口订阅输出，下面读取宿主终态。
             for (int i = 0; i < 180 && kills.Count < 2; i++)
             {
                 await Wait(tree, 0.2);
-                var prompt = Descendants(tree.Root).OfType<DialogBoxBase>().FirstOrDefault(d => d.GetType().Name == "DialogBoxGamePause");
-                if (prompt != null && handledPauses.Add(prompt.GetInstanceId()))
-                {
-                    Require(handledPauses.Count <= 4, "Repeated environment pause prompts");
-                    context.Log("LAB_ENV_PAUSE: known game pause prompt; treePaused=" + tree.Paused);
-                    tree.Root.GrabFocus();
-                    prompt.CloseDialog();
-                }
                 if (i == 0) context.Log("LAB_BATTLE_DIAGNOSTIC: treePaused=" + tree.Paused + "; battlePaused=" + (context.Game.TryGetBattle(out var state) && state.Paused) + "; dialogs=" + DialogManager.Instance.HasOpenDialogs);
                 foreach (var zombie in context.Game.Characters.Query().Where(x => x.Camp == 1 && !x.Dead && !x.Removing))
                 {

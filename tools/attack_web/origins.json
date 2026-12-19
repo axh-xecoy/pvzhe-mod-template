@@ -156,7 +156,13 @@
       "pckSha256": "6f856ff27e538a6d290737a5743a973f76c589b8aa5532013a0cd9ab58d2e8fa",
       "dllSha256": "e79463fa9b9c564067ba28d3283fe574e7949a2bd6d1a43261bec928b06b92c1",
       "evidence": "Fresh 0.34 release-bound capture: bullet speed 300, configured interval 1.5s, measured average 1.425s, ZombieNormal hitbox (-18,-37,44,70), grid (260,75)/9x5/80x98. Preset geometry carried over; not every trajectory, muzzle pose or new ammunition tested."
+    },
+    {
+      "release": "0.35.0",
+      "pckSha256": "0f695e84938a52c7dee00780f6b11f7ef0c456082059435e60c6e933f67cdc65",
+      "dllSha256": "8ddc8908c02d611e9e3ebeab1e67dfab0f76aaf46b764f0d280070ab86ab80cc",
+      "evidence": "0.35 release capture: speed 300, nominal 1.5s, observed mean 1.4083s, grid (260,75)/9x5/80x98 and normal hitbox (-18,-37,44,70). Five base scenes now use CharacterVisual. Animation data, marker transforms and component sets checked statically. See docs/upgrade-0.35.0.md."
     }
   ],
-  "verificationNote": "Origin geometry from 0.30 reference poses; 0.31 scene/animation dependencies and live marker paths reviewed, starfruit offsets remeasured. Fresh captures measure speed, cadence and hitbox per release (0.32, 0.33, 0.34). Reference pose is not a fixed animated muzzle. Per-release details stay in docs/wiki/updates/."
+  "verificationNote": "Origin geometry from 0.30 reference poses; 0.31 scene/animation dependencies and live marker paths reviewed, starfruit offsets remeasured. Fresh captures measure speed, cadence and hitbox per release (0.32, 0.33, 0.34, 0.35). Reference pose is not a fixed animated muzzle. Per-release details stay in docs/wiki/updates/."
 }

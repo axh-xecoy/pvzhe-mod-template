@@ -16,7 +16,7 @@ class WeakGuidanceMathTests(unittest.TestCase):
             root=Path(directory)
             source=Path(__file__).resolve().parents[1]/"examples/SuperGatling/WeakGuidanceMath.cs"
             shutil.copyfile(source,root/"WeakGuidanceMath.cs")
-            (root/"MathTest.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>')
+            (root/"MathTest.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>')
             (root/"Program.cs").write_text('''using SuperGatlingPea;
 using System.Globalization;
 CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;

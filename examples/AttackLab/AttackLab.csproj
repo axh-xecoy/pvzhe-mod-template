@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net9.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+  <Import Project="../../.work/references/TargetFramework.props" />
+  <PropertyGroup><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
   <ItemGroup>
     <Compile Remove="Verification/**/*.cs" />
     <Reference Include="PlantsVsZombies"><HintPath>../../.work/references/PlantsVsZombies.dll</HintPath><Private>false</Private></Reference>

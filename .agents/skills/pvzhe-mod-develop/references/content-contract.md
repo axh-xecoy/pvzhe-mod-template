@@ -4,7 +4,7 @@
 
 ## 开始前只确认当前功能需要的契约
 
-1. 匹配 [Wiki基线](../../../../docs/wiki/0.30.0/overview.md) 与本地release.json，复用PCK缓存；按注册键定位实际资源/实例/配置和相关发布DLL实现。公共签名只证明入口存在，不证明行为。
+1. 匹配 [Wiki基线](../../../../docs/wiki/README.md) 与本地release.json，复用PCK缓存；按注册键定位实际资源/实例/配置和相关发布DLL实现。公共签名只证明入口存在，不证明行为。
 2. 区分修改原有资源、新注册内容与对局中临时改变实例。原版修改需明确overrides及冲突/禁用恢复；新增使用稳定自有Key及所需声明，不能拿旧身份伪装新角色。
 3. 列出自有文件、宿主res://引用、包内相对引用、注册类别/键及依赖。社区候选布局如 `Resources/Projectiles/<Key>.tres`、`Resources/Maps/<Key>.tres`、`Resources/Characters/Plants|Zombies/<Key>/{Config,Packet,Scene,Sprite}/...`，仅作定位线索；具体路径段数、文件名和声明语义由当前发行核验。
 4. 检查清单provides/overrides/contentEntries、资源路径推导、托管注册分别由谁处理。不把“已加入resources允许名单”当作已经加载或注册。场景NodePath应与真实节点声明、父路径、预期类型一致；文本匹配不足以证明场景可实例化。
@@ -12,7 +12,9 @@
 
 ## 新角色的关键检查
 
-优先评估“复制完整宿主骨架、修改自有配置、托管注册”的最小路线；复用宿主根类型无需仅为新身份新建 Companion 类。需要新托管子类时才调查 `metadata/mod_character_*` 与 `CompanionOnly`；本轮未验收该路线。共同检查：
+0.35 先查[角色场景变化](../../../../docs/wiki/updates/0.35.0.md#角色场景与注册)，从具体角色的完整场景派生，核对根脚本、MainStateMachineDefinition 和 ComponentSet。不要把共用的 TowerDefenseCharacterVisual 当成可直接生成的完整角色。
+
+优先评估“复用宿主骨架、修改自有配置、托管注册”的最小路线；复用宿主根类型无需仅为新身份新建 Companion 类。需要新托管子类时才调查 `metadata/mod_character_*` 与 `CompanionOnly`；本轮未验收该路线。共同检查：
 
 - 壳场景的根类型、config与sprite路径、**组件集显式声明与继承**，以及游戏真正用于创建角色的入口。不声明组件集时宿主沿用基底那份，而运行组件是按集内定义逐个创建的 ⇒ 自己新增的发射等能力可能完全不存在，且不拒包、不进诊断。见[组件集条目](../../../../docs/wiki/0.30.0/content-authoring.md)。
 - 角色Key、配置name/saveKey、卡片与精灵键的对应关系，不假设一名角色只有一张卡。

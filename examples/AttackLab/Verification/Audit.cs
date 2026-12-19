@@ -5,15 +5,13 @@ namespace AttackLab;
 
 public sealed partial class Entry
 {
-    bool auditStarted;int hits;readonly HashSet<ulong> prompts=new();
+    bool auditStarted;int hits;
     static void Check(bool yes,string reason){if(!yes)throw new Exception(reason);}
     static async Task Wait(SceneTree tree,double seconds)=>await tree.ToSignal(tree.CreateTimer(seconds,true,false,true),SceneTreeTimer.SignalName.Timeout);
     async Task Until(SceneTree tree,Func<bool> test,string reason)
     {
         for(int i=0;i<300;i++)
         {
-            var prompt=Nodes(tree.Root).OfType<DialogBoxBase>().FirstOrDefault(n=>n.GetType().Name=="DialogBoxGamePause");
-            if(prompt!=null&&prompts.Add(prompt.GetInstanceId())){Check(prompts.Count<6,"Repeated environment pauses");tree.Root.GrabFocus();prompt.CloseDialog();}
             if(test())return;await Wait(tree,.05);
         }
         throw new Exception("Readiness: "+reason);
@@ -41,8 +39,11 @@ public sealed partial class Entry
             var profile=Nodes(tree.Root).OfType<DialogBoxNewUser>().Single();profile.nameLineEdit.Text="AttackLabAudit";profile.readyButtonNewUser.EmitSignal(BaseButton.SignalName.Pressed);
             await Until(tree,()=>GameSaveManager.Instance.GetUserCurrent()=="AttackLabAudit"&&!DialogManager.Instance.HasOpenDialogs&&!SceneManager.Instance.isLoading,"profile");
             // Isolated test profile only: focus changes from evidence inspection must not open environment pauses.
+            Check(OS.GetUserDataDir().GetFile().StartsWith("PVZHE Mod Template Test ", StringComparison.Ordinal),"Expected isolated test data");
+            bool background=GameSaveManager.Instance.GetConfigValue("Backgrounder").AsBool();
             GameSaveManager.Instance.SetConfigValue("Backgrounder",true);
-            context.Log("ATTACK_LAB_ENVIRONMENT: isolated Backgrounder=true; explicit in-game pause still tested");
+            Check(GameSaveManager.Instance.GetConfigValue("Backgrounder").AsBool(),"Backgrounder not applied");
+            context.Log("ATTACK_LAB_ENVIRONMENT: isolated Backgrounder="+background+" -> true; explicit in-game pause still tested");
             if(OS.GetCmdlineUserArgs().Contains("--boundaries")){await RunBoundaries(tree);context.Log("ATTACK_LAB_BOUNDARIES_CAPTURED: offline business judgement required");tree.Quit();return;}
             var selected=OS.GetCmdlineUserArgs().Contains("--only-fan")?new[]{"fan"}:OS.GetCmdlineUserArgs().Contains("--only-homing")?new[]{"homing"}:OS.GetCmdlineUserArgs().Contains("--only-nested")?new[]{"nested"}:OS.GetCmdlineUserArgs().Contains("--second-half")?Cases.Skip(4):Cases.Take(4);
             var only=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--only-case="))?.Split('=',2)[1];
