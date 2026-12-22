@@ -54,6 +54,14 @@ class ProjectConfigTests(unittest.TestCase):
             with patch.object(mod, "verify_references", return_value=evidence), self.assertRaises(ValueError):
                 mod.game_framework()
 
+    def test_optional_post_id(self):
+        base = dict(id="test.local", name="Test", author="Dev", version="1.0.0")
+        mod.validate_metadata(base)
+        mod.validate_metadata(dict(base, postId="121"))
+        for value in (None, 121, False, "", "0", "01", "１２", "1 ", "1\n", "https://www.pvzhe.com/mods/121"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "postId"):
+                mod.validate_metadata(dict(base, postId=value))
+
     def test_build_packages_selected_assembly_and_records_origin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -86,6 +94,12 @@ class ProjectConfigTests(unittest.TestCase):
                 info = json.loads((dist / "build-info.json").read_text(encoding="utf-8"))
                 self.assertEqual(info["assemblyName"], "MyMod")
                 self.assertEqual(info["project"], "src/MyMod/MyMod.csproj")
+                original = package.read_bytes()
+                output.write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "missing managed assembly"):
+                    mod.build(SimpleNamespace())
+                self.assertEqual(package.read_bytes(), original)
+                self.assertFalse(package.with_suffix(".tmp").exists())
 
 
 if __name__ == "__main__":

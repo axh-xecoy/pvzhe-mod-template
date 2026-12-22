@@ -248,14 +248,17 @@ def _build(args):
             info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, data)
-    temp.replace(PACKAGE)
+    try:
+        check_package(temp, release=getattr(args, "release", False))
+        temp.replace(PACKAGE)
+    finally:
+        temp.unlink(missing_ok=True)
     (DIST / "verification.json").unlink(missing_ok=True)
     for screenshot in DIST.glob("*.png"):
         screenshot.unlink()
     write_json(DIST / "build-info.json", {"packageSha256": sha(PACKAGE),
                "release": verify_references(), "entries": sorted(files),
                "project": project.relative_to(ROOT).as_posix(), "assemblyName": assembly})
-    check_package(PACKAGE)
     print(f"Built: {PACKAGE}")
 
 
