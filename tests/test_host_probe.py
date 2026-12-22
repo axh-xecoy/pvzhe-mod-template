@@ -1,5 +1,6 @@
 """Exercise reflection discovery using a tiny assembly, without game files."""
 import json
+import zipfile
 from pathlib import Path
 import shutil
 import subprocess
@@ -36,6 +37,12 @@ namespace PVZHE.ModEditor.ModSystem {
     public interface IXWModRuntimeEntry {}
     public class XWModRuntimeApi { public const int CurrentVersion = 3; }
     public class XWModManifest { public const int CurrentSchemaVersion = 3; }
+}
+public class NativeHttpRequest { public void RequestRaw() {} }
+public static class Layout {
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint="GetSystemMetrics")]
+    public static extern int Measure(int index);
+    public static string Escape(string s) => System.Net.WebUtility.HtmlEncode(s);
 }
 public enum SampleKind { First = 2, Second = 7 }
 public class ProbeExample {
@@ -78,6 +85,44 @@ public class ProbeExample {
         self.assertTrue(references["parameters"][0]["isOut"])
         self.assertFalse(references["parameters"][1]["isOut"])
         self.assertEqual(references["parameters"][1]["type"], "System.String&")
+
+    def test_package_policy(self):
+        package = self.folder / "audit.pmod"
+
+        def scan(scene, dependency=None):
+            with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.write(self.references / "PlantsVsZombies.dll", "Runtime/ModAssembly.dll")
+                archive.writestr("ui.tscn", scene)
+                if dependency:
+                    archive.write(dependency, "libs/renamed.DLL")
+            return subprocess.run(["dotnet", str(self.executable), "--audit", str(package)],
+                                  capture_output=True, encoding="utf-8", errors="replace")
+
+        good = scan('text = "https://example.org"\nuri = "https://www.pvzhe.com/mods/123"')
+        self.assertEqual(good.returncode, 0, good.stderr)
+        other = self.folder / "restricted"
+        other.mkdir()
+        (other / "Fixture.csproj").write_text(
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+            '</PropertyGroup><ItemGroup><ProjectReference Include="../fixture/Fixture.csproj" />'
+            '</ItemGroup></Project>', encoding="utf-8")
+        (other / "Restricted.cs").write_text("""
+public static class Restricted {
+    public static System.Net.Http.HttpClient Client() => new();
+    public static void Legacy() => new NativeHttpRequest().RequestRaw();
+    public static void Launch() => System.Diagnostics.Process.Start("dummy");
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint="GetSystemMetrics")]
+    public static extern long BadSignature(int index);
+}
+""", encoding="utf-8")
+        subprocess.run(["dotnet", "build", str(other), "-c", "Release"],
+                       check=True, capture_output=True)
+        dependency = other / "bin/Release/net10.0/Fixture.dll"
+        bad = scan('[node type="HTTPRequest"]\nuri = "https://example.org"\nscript/source = "code"', dependency)
+        self.assertEqual(bad.returncode, 1)
+        for token in ("ui.tscn", "HTTPRequest", "uri", "script/source", "libs/renamed.DLL",
+                      "HttpClient", "Process.Start", "BadSignature", "NativeHttpRequest.RequestRaw"):
+            self.assertIn(token, bad.stderr)
 
     def test_member_filter_limits_large_type_output(self):
         entry = self.query("--types", "ProbeExample", "--member", "optIONAL")[0]

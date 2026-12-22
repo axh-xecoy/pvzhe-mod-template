@@ -43,6 +43,8 @@ python tools/mod.py build
 python tools/mod.py check
 ```
 
+准备面向新版游戏发布时，可加 `build --policy` 和 `check --policy`。已有包也可直接运行 `python tools/mod.py audit "dist/hello-world.pmod"`，无需准备游戏。[受限引用及官网更新迁移](docs/wiki/mod-policy.md)说明适用的源码快照、诊断和实机验收范围。
+
 将 `$game` 换为自己的发布目录。目录内多个 PCK 时，显式添加 `--pck '完整路径.pck'`。prepare 将匹配兼容摘要的发行文件导入忽略提交的 `.game/current/`，最多另留一个 `.game/old/`。以后直接执行 `python tools/mod.py prepare` 复用当前环境。准备步骤读取 PCK 与 `project.binary`，记录摘要和资源索引，通过程序集反射提取 Mod 接口，报告及编译引用保存在 `.work/`，按需资源缓存在 `.game/current/resources/`。它不会读取游戏源码。见 [本地环境与更新](docs/game-environment.md) 及 [资源缓存](docs/resource-cache-and-capture.md)。
 
 构建会核验本地引用摘要、编译入口、验证其实现发布版接口，再按允许名单创建产物：

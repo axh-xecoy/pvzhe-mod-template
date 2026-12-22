@@ -13,6 +13,8 @@ description: 基于 PVZHE 已发布程序集开发并构建最小 C# pmod，评�
 
 新建独立 Mod 或准备分发时读 [身份与发布规范](references/identity-and-release.md)。创建时确定合规且稳定的 ID，发布前确认用户署名/显示名称/版本；build/check 均执行基础字段校验，分发使用 `--release` 加严检查。
 
+面向包含受限接口检查的游戏构建时，按[预检与迁移](../../../docs/wiki/mod-policy.md)运行 build/check --policy，旧包用 audit。区分静态引用、调用时被拒绝和实机行为。
+
 用户要为自己的Mod添加社区版本更新时，按[社区投稿关联](references/community-updates.md)将用户自己的投稿ID写为mod.json顶层字符串postId，并重建核对最终包；不把Mod更新关联误当成模板升级。
 
 1. 读 README、`docs/architecture.md`、`.work/api.json`。缺少发布证据先 prepare；prepare初始化统一版本资源缓存，新增资源分析从匹配缓存开始，按需增量提取，不默认完整解包。见 [缓存与捕获](../../../docs/resource-cache-and-capture.md)。编译引用只能来自用户发布包，不引用源码工程或复制宿主实现。

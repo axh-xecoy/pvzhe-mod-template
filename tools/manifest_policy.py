@@ -32,6 +32,10 @@ def validate_metadata(manifest, release=False):
         raise ValueError("author: invalid Unicode") from error
     if author_length > 32:
         raise ValueError("author: maximum 32 UTF-16 units")
+    if "postId" in manifest:
+        post = manifest["postId"]
+        if not isinstance(post, str) or not re.fullmatch(r"[1-9][0-9]*", post):
+            raise ValueError('postId: expected a positive ASCII decimal string without leading zeros; omit if unpublished')
     version = manifest["version"]
     match = SEMVER.fullmatch(version)
     if len(version) > 32 or not match or (

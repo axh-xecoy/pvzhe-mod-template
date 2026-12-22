@@ -2,6 +2,16 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 
+if (args is ["--audit", var package])
+{
+    try { return PackageAudit.Run(package); }
+    catch (Exception ex) when (ex is BadImageFormatException or IOException or InvalidDataException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+}
+
 var dir = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (_, name) =>
     File.Exists(Path.Combine(dir, name.Name + ".dll"))
@@ -97,3 +107,4 @@ else
             .Select(t => new { t.FullName, methods = t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(m => m.ToString()) })
     }, new JsonSerializerOptions { WriteIndented = true }));
 }
+return 0;

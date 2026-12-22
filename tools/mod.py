@@ -248,14 +248,19 @@ def _build(args):
             info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, data)
-    temp.replace(PACKAGE)
+    try:
+        check_package(temp, release=getattr(args, "release", False))
+        if getattr(args, "policy", False):
+            audit_policy(temp)
+        temp.replace(PACKAGE)
+    finally:
+        temp.unlink(missing_ok=True)
     (DIST / "verification.json").unlink(missing_ok=True)
     for screenshot in DIST.glob("*.png"):
         screenshot.unlink()
     write_json(DIST / "build-info.json", {"packageSha256": sha(PACKAGE),
                "release": verify_references(), "entries": sorted(files),
                "project": project.relative_to(ROOT).as_posix(), "assemblyName": assembly})
-    check_package(PACKAGE)
     print(f"Built: {PACKAGE}")
 
 
@@ -299,12 +304,35 @@ def check_id_conflicts(metadata, args):
                              "--allow-update only permits a confirmed update of the same package filename")
 
 
+def audit_policy(path):
+    # Read the actual package, including dependencies. Never load its entry point.
+    with zipfile.ZipFile(path) as archive:
+        metadata = json.loads(archive.read("mod.json"))
+        validate_metadata(metadata)
+    required = metadata.get("requiredCapabilities", [])
+    if not isinstance(required, list) or not all(isinstance(item, str) for item in required):
+        raise ValueError("requiredCapabilities: expected a list of strings")
+    retired = {"update-notifications-v1", "update-check-status-v1"}.intersection(required)
+    if retired:
+        raise ValueError(f"Remove retired requiredCapabilities {sorted(retired)} and migrate to postId")
+    run("dotnet", PROBE, "--audit", path.resolve())
+    print(f"PASS: no blocking findings for snapshot f8f621388d: {path}")
+
+
+def audit(args):
+    probe_build()
+    audit_policy(args.package)
+
+
 def check(args):
     metadata = check_package(PACKAGE, release=getattr(args, "release", False))
     if getattr(args, "release", False):
         if metadata != manifest(release=True):
             raise ValueError("Packaged manifest differs from current mod.json; rebuild before release")
     check_id_conflicts(metadata, args)
+    if getattr(args, "policy", False):
+        probe_build()
+        audit_policy(PACKAGE)
     print(f"PASS: package metadata and contents checked: {PACKAGE}")
     if getattr(args, "release", False) and not getattr(args, "mods_dir", None):
         print("Local Mod ID conflicts not checked; use --mods-dir. Global uniqueness is not verified.")
@@ -388,6 +416,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     a = sub.add_parser("prepare"); a.add_argument("--game-dir"); a.add_argument("--pck"); a.add_argument('--analyze-only', action='store_true'); a.set_defaults(func=prepare)
+    a = sub.add_parser("audit", help="Scan a local pmod against the f8f621388d policy snapshot")
+    a.add_argument("package", type=Path)
+    a.set_defaults(func=audit)
     a = sub.add_parser("build"); a.set_defaults(func=build)
     a = sub.add_parser("check"); a.set_defaults(func=check)
     a = sub.add_parser("install"); a.add_argument("--mods-dir", required=True); a.set_defaults(func=install)
@@ -399,6 +430,7 @@ def main():
         sub.choices[command].add_argument("--example", choices=("hello-world", *EXAMPLE_DIRS), default="hello-world")
     for command in ("build", "check"):
         parser = sub.choices[command]
+        parser.add_argument("--policy", action="store_true", help="Also scan restricted references and resources")
         parser.add_argument("--release", action="store_true", help="Reject template/example metadata before distribution")
         parser.add_argument("--mods-dir", help="Read installed top-level pmod IDs for local conflicts")
         parser.add_argument("--allow-update", action="store_true", help="Permit a confirmed same-ID/same-filename update")
