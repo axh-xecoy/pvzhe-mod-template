@@ -1,5 +1,9 @@
 """Exercise reflection discovery using a tiny assembly, without game files."""
+import io
 import json
+import sys
+import zipfile
+from unittest.mock import patch
 from pathlib import Path
 import shutil
 import subprocess
@@ -78,6 +82,42 @@ public class ProbeExample {
         self.assertTrue(references["parameters"][0]["isOut"])
         self.assertFalse(references["parameters"][1]["isOut"])
         self.assertEqual(references["parameters"][1]["type"], "System.String&")
+
+    def test_review_does_not_load_dependencies(self):
+        with patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
+            import mod
+        sample = self.folder / "library"
+        sample.mkdir()
+        (sample / "Library.csproj").write_text(
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+            '</PropertyGroup></Project>', encoding="utf-8")
+        (sample / "Library.cs").write_text("""
+public static class Sample {
+    public static System.Net.Http.HttpClient MakeClient() => new();
+    public static void StartTool() => System.Diagnostics.Process.Start("example");
+    public static System.Reflection.Assembly Open(byte[] data) => System.Reflection.Assembly.Load(data);
+    [System.Runtime.InteropServices.DllImport("test-only")]
+    public static extern void Example();
+}
+""", encoding="utf-8")
+        subprocess.run(["dotnet", "build", str(sample), "-c", "Release"], check=True, capture_output=True)
+        path = self.folder / "sample package.pmod"
+        with patch.object(mod, "PROBE", self.executable):
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                z.write(self.references / "PlantsVsZombies.dll", "Runtime/Entry.dll")
+                z.writestr("notes.txt", "System.Net.Http.HttpClient https://example.org")
+            mod.review(path, True)
+            with zipfile.ZipFile(path, "a", zipfile.ZIP_DEFLATED) as z:
+                z.write(sample / "bin/Release/net10.0/Library.dll", "libs/helper.DLL")
+                z.writestr("extras/setup.msi", b"fixture")
+                z.writestr("extras/example.gd", b"fixture")
+            with patch("sys.stderr", new_callable=io.StringIO) as log:
+                mod.review(path, False)
+                for label in ("网络通信", "动态加载", "安装更新", "原生调用", "外部程序", "动态脚本",
+                              "libs/helper.DLL", "test-only!Example"):
+                    self.assertIn(label, log.getvalue())
+                with self.assertRaisesRegex(ValueError, "compatibility warning"):
+                    mod.review(path, True)
 
     def test_member_filter_limits_large_type_output(self):
         entry = self.query("--types", "ProbeExample", "--member", "optIONAL")[0]

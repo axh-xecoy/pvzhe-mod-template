@@ -250,6 +250,7 @@ def _build(args):
             z.writestr(info, data)
     try:
         check_package(temp, release=getattr(args, "release", False))
+        review(temp, getattr(args, "strict", False))
         temp.replace(PACKAGE)
     finally:
         temp.unlink(missing_ok=True)
@@ -302,12 +303,33 @@ def check_id_conflicts(metadata, args):
                              "--allow-update only permits a confirmed update of the same package filename")
 
 
+def review(path, strict):
+    from mod_review import findings
+    inventory = json.loads(run("dotnet", PROBE, "--inventory", path.resolve(), capture=True))
+    issues = list(findings(path, inventory))
+    for file, category, detail in issues:
+        print(f"WARNING [{category}] {file} - {detail}", file=sys.stderr)
+    if issues:
+        message = f"{len(issues)} compatibility warning(s). See docs/wiki/mod-review.md"
+        if strict:
+            raise ValueError(message)
+        print(message, file=sys.stderr)
+
+
+def review_package(args):
+    probe_build()
+    review(args.package, args.strict)
+    print(f"Review completed: {args.package}")
+
+
 def check(args):
     metadata = check_package(PACKAGE, release=getattr(args, "release", False))
     if getattr(args, "release", False):
         if metadata != manifest(release=True):
             raise ValueError("Packaged manifest differs from current mod.json; rebuild before release")
     check_id_conflicts(metadata, args)
+    probe_build()
+    review(PACKAGE, getattr(args, "strict", False))
     print(f"PASS: package metadata and contents checked: {PACKAGE}")
     if getattr(args, "release", False) and not getattr(args, "mods_dir", None):
         print("Local Mod ID conflicts not checked; use --mods-dir. Global uniqueness is not verified.")
@@ -391,6 +413,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     a = sub.add_parser("prepare"); a.add_argument("--game-dir"); a.add_argument("--pck"); a.add_argument('--analyze-only', action='store_true'); a.set_defaults(func=prepare)
+    a = sub.add_parser("review", help="Review a trusted local pmod without preparing a game")
+    a.add_argument("package", type=Path)
+    a.add_argument("--strict", action="store_true", help="Fail on template compatibility warnings")
+    a.set_defaults(func=review_package)
     a = sub.add_parser("build"); a.set_defaults(func=build)
     a = sub.add_parser("check"); a.set_defaults(func=check)
     a = sub.add_parser("install"); a.add_argument("--mods-dir", required=True); a.set_defaults(func=install)
@@ -402,6 +428,7 @@ def main():
         sub.choices[command].add_argument("--example", choices=("hello-world", *EXAMPLE_DIRS), default="hello-world")
     for command in ("build", "check"):
         parser = sub.choices[command]
+        parser.add_argument("--strict", action="store_true", help="Fail on template compatibility warnings")
         parser.add_argument("--release", action="store_true", help="Reject template/example metadata before distribution")
         parser.add_argument("--mods-dir", help="Read installed top-level pmod IDs for local conflicts")
         parser.add_argument("--allow-update", action="store_true", help="Permit a confirmed same-ID/same-filename update")

@@ -85,7 +85,7 @@ class ProjectConfigTests(unittest.TestCase):
             with patch.multiple(mod, ROOT=root, DIST=dist, PACKAGE=package, EXAMPLE="hello-world"), \
                     patch.object(mod, "manifest", return_value=manifest), \
                     patch.object(mod, "verify_references", return_value={"targetFramework": "net10.0"}), \
-                    patch.object(mod, "probe_build"), patch.object(mod, "run") as run:
+                    patch.object(mod, "probe_build"), patch.object(mod, "run", return_value="[]") as run:
                 mod.build(SimpleNamespace())
                 self.assertEqual(run.call_args_list[0].args[2], project)
                 with zipfile.ZipFile(package) as archive:
@@ -95,6 +95,11 @@ class ProjectConfigTests(unittest.TestCase):
                 self.assertEqual(info["assemblyName"], "MyMod")
                 self.assertEqual(info["project"], "src/MyMod/MyMod.csproj")
                 original = package.read_bytes()
+                output.write_bytes(b"MZ-next")
+                run.return_value = json.dumps([dict(File="lib.dll", Symbols=[], Imports=["native!call"])])
+                with self.assertRaisesRegex(ValueError, "compatibility warning"):
+                    mod.build(SimpleNamespace(strict=True))
+                self.assertEqual(package.read_bytes(), original)
                 output.write_bytes(b"invalid")
                 with self.assertRaisesRegex(ValueError, "missing managed assembly"):
                     mod.build(SimpleNamespace())
