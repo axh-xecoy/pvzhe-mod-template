@@ -14,7 +14,7 @@ description: 为 PVZHE Mod 制作按钮、弹窗及简单界面，复用原版�
 1. 按 [缓存与预览准备](../../../docs/resource-cache-and-capture.md) 在开发准备时建立统一发行缓存；UI用途明确后提取对应场景/字体/主题依赖，后续复用并增量补齐，不为每次问答重新解包。只在需要预览时准备显式背景隐藏/透明组件捕获分支，正常启动不执行。读 [复用目录](../../../docs/reuse-catalog.md) 与 [示例说明](../../../examples/FeatureLab/README.md)。需要重新核对时执行 `python tools/catalog.py`，只使用发布包与 DLL。目录存在不代表所有组件已运行验证。
 2. 优先调用原版 DialogManager 或实例化 MainButton，参考 `examples/FeatureLab/Adapters/HostUi.cs`。原版资源来自宿主 res://，无需打包复制贴图；不要将 new MainButton() 当成完整场景，它缺少子节点和配置。
 3. 新增控件按 [场景适配与宿主共存](references/scene-fit.md) 由匹配 Wiki 或发行场景/行为分析建立控件、阶段、布局模式与动态占位清单（含空卡槽、金币等短暂信息），再明确显示/启用阶段、避让原版控件和模态优先级；截图未显示不能证明区域空闲；挂载不等于战斗开始。再在合适的主菜单/战斗 UI 挂载回调创建节点，用 surface.Lifetime 管理节点和事件，避免反复挂载叠加。业务弹窗不能直接当作通用容器；确认/输入框尚需单独验证。
-4. 通用提示/确认框的 Init(Dictionary) 不能假定自动设置字段；当前 Tips 应设置公开 text。正常关闭走 CloseDialog，确保暂停与 TimeScale 恢复；不要只 QueueFree。避免叠加模态弹窗，避免切场景清理覆盖宿主状态。
+4. 通用提示/确认框的 Init(Dictionary) 不能假定自动设置字段；当前 Tips 应设置公开 text。正常关闭走 CloseDialog，确保暂停与 TimeScale 恢复；不要只 QueueFree。避免叠加模态弹窗，避免切场景清理覆盖宿主状态。自建面板按[尺寸与关闭入口](references/panel-fit-and-close.md)检查内容溢出、关闭可达性及点击穿透。
 5. 创建自有浮动控件时即组合[pvzhe-ui-drag](../pvzhe-ui-drag/SKILL.md)，接入中键拖动、右锚定、持久化和带来源反馈；不是等玩家提出换位置才追加。UI使用本地展示，不借按钮绕过战斗命令权限。修改共享样式前按需复制，检查布局、文字、缩放、鼠标过滤和字体。
 
 验证前读取[pvzhe-mod-verify](../pvzhe-mod-verify/SKILL.md)，按需求核对出现、可操作及关闭/使用/消失的体验；优先复用宿主同类过渡，不强制添加动画或粒子。验证：编译、加载；按钮文字和点击音效；点击打开正确内容；关闭恢复交互/暂停；再次打开不重复触发；换场景无残留。`runtime_test.py --example feature-lab` 验证已有提示框配方，不能证明任意自定义界面正确。

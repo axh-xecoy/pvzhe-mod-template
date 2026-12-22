@@ -99,6 +99,8 @@ python tools/mod.py verify --log $log
 
 验证成功生成 `dist/verification.json`，记录包与日志摘要，并核对最后一次初始化的 DLL 摘要是否与当前产物一致。该命令检查运行日志，不代替肉眼检查文字位置。关闭或卸载请通过 Mod 管理禁用并重启，之后可删除对应 `.pmod`。
 
+安卓真机请先查看[安装与验证条件](.agents/skills/pvzhe-mod-verify/references/android-device-testing.md)。社区记录来自 0.32 调试包，当前 0.35 验收范围仅覆盖 Windows C# 发行版。
+
 ## 自动运行验证（独立存档）
 
 ```powershell
