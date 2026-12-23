@@ -2,6 +2,20 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
 
+if (args is ["--inventory", var package])
+{
+    try
+    {
+        Console.WriteLine(JsonSerializer.Serialize(DependencyInventory.Read(package)));
+    }
+    catch (Exception error) when (error is IOException or InvalidDataException)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 var dir = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (_, name) =>
     File.Exists(Path.Combine(dir, name.Name + ".dll"))

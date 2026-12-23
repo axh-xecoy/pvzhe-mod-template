@@ -54,6 +54,24 @@ class ProjectConfigTests(unittest.TestCase):
             with patch.object(mod, "verify_references", return_value=evidence), self.assertRaises(ValueError):
                 mod.game_framework()
 
+    def test_optional_post_id(self):
+        base = dict(id="test.local", name="Test", author="Dev", version="1.0.0")
+        mod.validate_metadata(base)
+        mod.validate_metadata(dict(base, postId=""), release=True)
+        mod.validate_metadata(dict(base, postId="121"))
+        for value in (None, 121, False, " ", "0", "01", "１２", "1 ", "1\n", "https://www.pvzhe.com/mods/121"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "postId"):
+                mod.validate_metadata(dict(base, postId=value))
+
+    def test_network_review_matches_client_types_not_host_metadata_or_generic_game_apis(self):
+        from mod_review import findings
+        clients = ["Godot.HttpRequest", "Godot.WebSocketPeer", "Godot.PacketPeerUdp",
+                   "System.Net.Sockets.TcpClient", "System.Net.Http.HttpClient"]
+        item = dict(File="Runtime/ModAssembly.dll", Imports=[],
+                    Symbols=clients + ["Godot.MultiplayerApi", "Godot.Node", "XWModManifest::get_PostId"])
+        self.assertCountEqual(list(findings([], [item])),
+                              [(item["File"], "网络通信", client) for client in clients])
+
     def test_build_packages_selected_assembly_and_records_origin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -74,10 +92,11 @@ class ProjectConfigTests(unittest.TestCase):
                         "runtimeAssembly": "Runtime/ModAssembly.dll", "runtimeEntryType": "MyMod.Entry"}
             dist = root / "dist"
             package = dist / "test.project.pmod"
+            clean = json.dumps([dict(File=manifest["runtimeAssembly"], Symbols=[], Imports=[])])
             with patch.multiple(mod, ROOT=root, DIST=dist, PACKAGE=package, EXAMPLE="hello-world"), \
                     patch.object(mod, "manifest", return_value=manifest), \
                     patch.object(mod, "verify_references", return_value={"targetFramework": "net10.0"}), \
-                    patch.object(mod, "probe_build"), patch.object(mod, "run") as run:
+                    patch.object(mod, "probe_build"), patch.object(mod, "run", return_value=clean) as run:
                 mod.build(SimpleNamespace())
                 self.assertEqual(run.call_args_list[0].args[2], project)
                 with zipfile.ZipFile(package) as archive:
@@ -86,6 +105,56 @@ class ProjectConfigTests(unittest.TestCase):
                 info = json.loads((dist / "build-info.json").read_text(encoding="utf-8"))
                 self.assertEqual(info["assemblyName"], "MyMod")
                 self.assertEqual(info["project"], "src/MyMod/MyMod.csproj")
+                original = package.read_bytes()
+                output.write_bytes(b"MZ-next")
+                run.return_value = json.dumps([dict(File=manifest["runtimeAssembly"],
+                                                    Symbols=["System.Net.Http.HttpClient"], Imports=[])])
+                with self.assertRaisesRegex(ValueError, "compatibility warning"):
+                    mod.build(SimpleNamespace(strict=True, release=True))
+                self.assertEqual(package.read_bytes(), original)
+                self.assertEqual(json.loads((dist / "build-info.json").read_text()), info)
+                for action in (mod.check, mod.install, mod.verify):
+                    with self.subTest(action=action.__name__), self.assertRaisesRegex(ValueError, "Latest build"):
+                        action(SimpleNamespace(release=True, strict=True, mods_dir=root / "installed"))
+                self.assertFalse((root / "installed").exists())
+                # Release identity checks must not opt into strict dependency review.
+                mod.build(SimpleNamespace(release=True))
+                mod.check(SimpleNamespace(release=True))
+                with self.assertRaisesRegex(ValueError, "compatibility warning"):
+                    mod.check(SimpleNamespace(release=True, strict=True))
+                run.return_value = clean
+                mod.build(SimpleNamespace(strict=True))
+                mod.check(SimpleNamespace(strict=True, release=True))
+                self.assertNotEqual(package.read_bytes(), original)
+                mod.require_current_build(dist / "companion.pmod", companion=True)
+                package.write_bytes(original)
+                with self.assertRaisesRegex(ValueError, "last successful build"):
+                    mod.install(SimpleNamespace(mods_dir=root / "installed"))
+                with self.assertRaisesRegex(ValueError, "last successful build"):
+                    mod.require_current_build(package, companion=True)
+                output.write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "missing managed assembly"):
+                    mod.build(SimpleNamespace())
+                self.assertEqual(package.read_bytes(), original)
+                self.assertFalse(package.with_suffix(".tmp").exists())
+
+    def test_invalid_manifest_blocks_runtime_before_creating_test_data(self):
+        import runtime_test
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "mod").mkdir()
+            source = root / "mod/mod.json"
+            source.write_text("{}")
+            with patch.multiple(mod, ROOT=root, DIST=root / "dist", PACKAGE=mod.PACKAGE, EXAMPLE="hello-world"), \
+                    patch.object(runtime_test, "ROOT", root), patch.object(runtime_test, "WORK", root / ".work"), \
+                    patch.object(sys, "argv", ["mod.py", "build"]):
+                with self.assertRaisesRegex(ValueError, "id"):
+                    mod.main()
+                source.write_text(json.dumps(dict(id="my.test", name="Demo", author="Dev", version="1.0.0")))
+                with self.assertRaisesRegex(ValueError, "Latest build"):
+                    runtime_test._test()
+                self.assertFalse((root / ".work").exists())
+                mod.require_current_build(root / "dist/feature-lab/feature-lab.pmod")
 
 
 if __name__ == "__main__":

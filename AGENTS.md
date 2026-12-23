@@ -1,5 +1,7 @@
 # 本项目工作约定
 
+引入依赖和交付前按[兼容性开发建议](docs/wiki/mod-review.md)复核包内引用。按当前发行版判断实际支持范围，未来版本的预警不能作为拒绝需求、删除现有功能或更改构建策略的依据。
+
 这是面向玩家的最小 Mod 模板。玩家可重复流程只以用户提供的已发布 EXE/PCK/运行时目录为输入；不得要求玩家取得游戏源码或将游戏内容加入模板、产物或版本控制。维护者明确要求随新版游戏升级模板时，可按 pvzhe-template-upgrade 使用用户此次提供的源码做内部分析，但玩家构建及最终兼容验收仍以发行版为依据。
 
 开始工作先读 README、[版本化 Wiki 索引](docs/wiki/README.md) 与相关 `.agents/skills/*/SKILL.md`。未安装源码、Godot 编辑器不应阻止 Hello World 构建。`.game/`、`.work/` 与 `dist/` 均不提交；游戏发行只保留.game/current与.game/old两槽，规则见docs/game-environment.md。发布更新先重新 prepare，核验接口再修改代码。优先复用宿主生命周期、扩展点及组件。
