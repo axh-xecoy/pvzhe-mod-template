@@ -57,6 +57,11 @@ def _test(example="hello-world", *, driver_code=None, package_path=None, runtime
         raise ValueError("Use this example's documented verifier or supply explicit custom verification inputs.")
     if custom and (driver_code is None or not required_markers or runtime_dir is None):
         raise ValueError("Custom verification needs driver_code, runtime_dir and required_markers.")
+    package = Path(package_path).resolve() if custom else workflow.PACKAGE
+    additional_packages = [Path(extra).resolve() for extra in additional_packages]
+    for candidate in (package, *additional_packages):
+        if candidate.is_relative_to(ROOT / "dist"):
+            workflow.require_current_build(candidate, companion=candidate != workflow.PACKAGE)
     runtime = Path(runtime_dir).resolve() if custom else WORK / ("runtime" if example == "hello-world" else "runtime-feature-lab") / uuid.uuid4().hex[:12]
     if custom and (not runtime.is_relative_to(WORK.resolve()) or runtime.exists()):
         raise ValueError("Use a new isolated runtime directory inside .work; preserve earlier evidence.")
@@ -150,7 +155,6 @@ func capture():
     (runtime / "userdata-path.txt").write_text(str(userdata), encoding="utf-8")
     mods = userdata / "Mods"
     mods.mkdir(parents=True, exist_ok=True)
-    package = Path(package_path).resolve() if custom else workflow.PACKAGE
     package_manifest = check_package(package)
     shutil.copyfile(package, mods / package.name)
     manifest = package_manifest if custom else workflow.manifest()
@@ -160,7 +164,6 @@ func capture():
     package_names = {package.name.casefold()}
     companion_identity = []
     for extra in additional_packages:
-        extra = Path(extra).resolve()
         extra_manifest = check_package(extra)
         if extra_manifest["id"] in enabled_ids or extra.name.casefold() in package_names:
             raise ValueError("Duplicate Mod ID/package filename in custom scenario")

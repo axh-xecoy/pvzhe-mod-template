@@ -21,19 +21,26 @@ EXAMPLE = "hello-world"
 EXAMPLE_DIRS = {"feature-lab": "FeatureLab", "super-gatling": "SuperGatling", "drag-layout": "DragLayout"}
 
 
-def select_example(name):
+def select_example(name, *, for_build=False):
     global EXAMPLE, DIST, PACKAGE
     if name != "hello-world" and name not in EXAMPLE_DIRS:
         raise ValueError(f"Unknown example: {name}")
     EXAMPLE = name
     DIST = ROOT / "dist" if name == "hello-world" else ROOT / "dist" / name
     PACKAGE = DIST / (name + ".pmod")
+    if for_build:
+        # Parse the manifest after recording this attempt, including invalid edits.
+        return
     path = source_root() / "mod.json"
     if path.exists():
         metadata = json.loads(path.read_text(encoding="utf-8"))
         validate_metadata(metadata)
-        if metadata["id"] not in EXAMPLE_IDS:
-            PACKAGE = DIST / (metadata["id"] + ".pmod")
+        PACKAGE = package_path(metadata)
+
+
+def package_path(metadata):
+    name = EXAMPLE if metadata["id"] in EXAMPLE_IDS else metadata["id"]
+    return DIST / (name + ".pmod")
 
 
 def source_root():
@@ -222,7 +229,13 @@ def build(args):
 
 
 def _build(args):
+    global PACKAGE
+    DIST.mkdir(parents=True, exist_ok=True)
+    # The lease serializes writers. A crash also leaves this output marked stale.
+    pending = DIST / ".build-incomplete"
+    pending.touch()
     m = manifest(release=getattr(args, "release", False))
+    PACKAGE = package_path(m)
     check_id_conflicts(m, args)
     tfm = game_framework()
     project, assembly = build_target()
@@ -241,26 +254,40 @@ def _build(args):
         if relative.casefold() in {p.casefold() for p in files}:
             raise ValueError(f"Reserved/duplicate archive path: {name}")
         files[relative] = source.read_bytes()
-    DIST.mkdir(parents=True, exist_ok=True)
     temp = PACKAGE.with_suffix(".tmp")
-    with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for name, data in sorted(files.items()):
-            info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, data)
     try:
+        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            for name, data in sorted(files.items()):
+                info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, data)
         check_package(temp, release=getattr(args, "release", False))
-        review(temp, getattr(args, "strict", False))
+        review(temp, getattr(args, "strict", False), entry=m["runtimeAssembly"])
+        evidence = verify_references()
         temp.replace(PACKAGE)
     finally:
         temp.unlink(missing_ok=True)
     (DIST / "verification.json").unlink(missing_ok=True)
     for screenshot in DIST.glob("*.png"):
         screenshot.unlink()
-    write_json(DIST / "build-info.json", {"packageSha256": sha(PACKAGE),
-               "release": verify_references(), "entries": sorted(files),
+    write_json(DIST / "build-info.json", {"packageFile": PACKAGE.name, "packageSha256": sha(PACKAGE),
+               "release": evidence, "entries": sorted(files),
                "project": project.relative_to(ROOT).as_posix(), "assemblyName": assembly})
+    pending.unlink()
     print(f"Built: {PACKAGE}")
+
+
+def require_current_build(path, *, companion=False):
+    """Gate project outputs only. Independent review can inspect historical files."""
+    info = path.parent / "build-info.json"
+    record = json.loads(info.read_text(encoding="utf-8")) if info.exists() else None
+    # A custom test may supply unrelated packages in the same dist directory.
+    if companion and (not record or record.get("packageFile") != path.name):
+        return
+    if (path.parent / ".build-incomplete").exists():
+        raise ValueError("Latest build failed or is incomplete. Rebuild successfully before using this output.")
+    if record is not None and record.get("packageSha256") != sha(path):
+        raise ValueError("Package differs from the last successful build. Rebuild before using this output.")
 
 
 def check_package(path, release=False):
@@ -303,12 +330,21 @@ def check_id_conflicts(metadata, args):
                              "--allow-update only permits a confirmed update of the same package filename")
 
 
-def review(path, strict):
+def review(path, strict, *, entry=None):
     from mod_review import findings
     inventory = json.loads(run("dotnet", PROBE, "--inventory", path.resolve(), capture=True))
-    issues = list(findings(path, inventory))
+    with zipfile.ZipFile(path) as archive:
+        files = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+    issues = list(findings(files, inventory))
+    native = sum(bool(item.get("Native")) for item in inventory)
+    print(f"Dependency review: files={len(files)}, DLLs={len(inventory)} "
+          f"(managed={len(inventory) - native}, native={native}), warnings={len(issues)}", flush=True)
+    if entry and not any(item["File"] == entry and not item.get("Native") for item in inventory):
+        raise ValueError(f"{entry}: expected a managed runtime assembly")
     for file, category, detail in issues:
         print(f"WARNING [{category}] {file} - {detail}", file=sys.stderr)
+    if any(category == "网络通信" for _, category, _ in issues):
+        print("0.36 联网限制预警：0.35 默认仅提示。请核对实际用途，引用本身不能证明发生了联网。", file=sys.stderr)
     if issues:
         message = f"{len(issues)} compatibility warning(s). See docs/wiki/mod-review.md"
         if strict:
@@ -323,19 +359,21 @@ def review_package(args):
 
 
 def check(args):
+    require_current_build(PACKAGE)
     metadata = check_package(PACKAGE, release=getattr(args, "release", False))
     if getattr(args, "release", False):
         if metadata != manifest(release=True):
             raise ValueError("Packaged manifest differs from current mod.json; rebuild before release")
     check_id_conflicts(metadata, args)
     probe_build()
-    review(PACKAGE, getattr(args, "strict", False))
+    review(PACKAGE, getattr(args, "strict", False), entry=metadata["runtimeAssembly"])
     print(f"PASS: package metadata and contents checked: {PACKAGE}")
     if getattr(args, "release", False) and not getattr(args, "mods_dir", None):
         print("Local Mod ID conflicts not checked; use --mods-dir. Global uniqueness is not verified.")
 
 
 def install(args):
+    require_current_build(PACKAGE)
     check_package(PACKAGE)
     target = Path(args.mods_dir).resolve()
     target.mkdir(parents=True, exist_ok=True)
@@ -349,6 +387,7 @@ def install(args):
 
 
 def verify(args):
+    require_current_build(PACKAGE)
     if EXAMPLE not in ("hello-world", "feature-lab"):
         raise ValueError("This example requires its documented functional verification; built-in log markers cover Hello World/FeatureLab only.")
     check_package(PACKAGE)
@@ -436,7 +475,7 @@ def main():
     if getattr(args, "allow_update", False) and not getattr(args, "mods_dir", None):
         p.error("--allow-update requires --mods-dir")
     if hasattr(args, "example"):
-        select_example(args.example)
+        select_example(args.example, for_build=args.command == "build")
     args.func(args)
 
 

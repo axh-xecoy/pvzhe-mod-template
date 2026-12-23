@@ -5,6 +5,8 @@ using System.Reflection.PortableExecutable;
 // Collect evidence only. Never resolve or execute the package's assemblies.
 internal record DependencyInventory(string File, SortedSet<string> Symbols, SortedSet<string> Imports)
 {
+    public bool Native { get; private set; }
+
     public static IEnumerable<DependencyInventory> Read(string package)
     {
         using var archive = ZipFile.OpenRead(package);
@@ -21,11 +23,18 @@ internal record DependencyInventory(string File, SortedSet<string> Symbols, Sort
                 input.ReadExactly(data);
                 using var stream = new MemoryStream(data, writable: false);
                 using var image = new PEReader(stream);
-                item.Index(image.GetMetadataReader());
+                if (image.HasMetadata)
+                    item.Index(image.GetMetadataReader());
+                else if (image.PEHeaders.PEHeader != null && image.PEHeaders.IsDll &&
+                         image.PEHeaders.CorHeader == null)
+                    item.Native = true;
+                else
+                    throw new InvalidDataException("expected a managed assembly or native PE DLL");
             }
-            catch (BadImageFormatException)
+            catch (Exception error) when (error is BadImageFormatException or InvalidOperationException
+                                          or IOException or InvalidDataException or ArgumentException)
             {
-                throw new InvalidDataException($"{entry.FullName}: cannot inspect as managed .NET code");
+                throw new InvalidDataException($"{entry.FullName}: cannot inspect DLL: {error.Message}", error);
             }
             yield return item;
         }
