@@ -3,11 +3,55 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 from pck import Pack, safe_path
 
 SCHEMA = 1
 EXTRACTOR = "pck-cache-v1"
 TEXT_TYPES = {".tscn", ".tres", ".import", ".remap", ".cfg", ".json"}
+
+
+def external_resources(data):
+    """Read only the external resource table of a little-endian Godot 4 RSRC v6.
+
+    Return None for unknown encodings. Never infer dependencies from arbitrary
+    strings in scene properties, embedded code or animation payloads.
+    """
+    if (len(data) < 24 or data[:8] != b"RSRC\0\0\0\0" or
+            struct.unpack_from("<I", data, 12)[0] != 4 or struct.unpack_from("<I", data, 20)[0] != 6):
+        return None
+    offset = 24
+
+    def take(length):
+        nonlocal offset
+        if offset + length > len(data):
+            raise ValueError("Truncated RSRC dependency table")
+        offset += length
+        return memoryview(data)[offset-length:offset]
+
+    def integer():
+        return int.from_bytes(take(4), "little")
+
+    def string():
+        return take(integer())
+
+    string()  # resource type
+    take(8)  # import metadata offset
+    flags = integer()
+    if flags not in (3, 11):  # named scene IDs + UIDs, optional script class
+        return None
+    take(8)
+    if flags & 8:
+        string()
+    take(44)  # reserved header fields
+    for _ in range(integer()):
+        string()  # string table
+    paths = []
+    for _ in range(integer()):
+        string()  # type hint
+        paths.append(bytes(string()).rstrip(b"\0").decode("utf-8"))
+        take(8)  # UID
+    return paths
 
 
 def sha(path):
@@ -77,7 +121,8 @@ class GameCache:
 
     def fetch(self, names, dependencies=False):
         pending = [(safe_path(name), True) for name in names]
-        found, missing, reused, extracted = set(), set(), 0, 0
+        found, missing, unparsed = set(), set(), set()
+        reused = extracted = 0
         while pending:
             requested, required = pending.pop()
             candidates = self.resolve(requested)
@@ -104,8 +149,22 @@ class GameCache:
                 if dependencies and Path(name).suffix in TEXT_TYPES:
                     text = target.read_text(encoding="utf-8",errors="replace")
                     pending.extend((safe_path(dep),False) for dep in re.findall(r'res://([^"\s<>]+)',text))
+                elif dependencies and Path(name).suffix in (".scn", ".res"):
+                    try:
+                        paths = external_resources(target.read_bytes())
+                    except ValueError as error:
+                        raise ValueError(f"{name}: {error}") from error
+                    if paths is None:
+                        unparsed.add(name)
+                        continue
+                    for dep in paths:
+                        if dep.startswith("res://"):
+                            pending.append((safe_path(dep), False))
+                        else:
+                            missing.add(dep)
         request_key = hashlib.sha256(json.dumps(dict(names=sorted(names),dependencies=dependencies),sort_keys=True).encode()).hexdigest()
-        report = dict(paths=sorted(found),unresolved=sorted(missing),extracted=extracted,reused=reused)
+        report = dict(paths=sorted(found),unresolved=sorted(missing),unparsed=sorted(unparsed),
+                      extracted=extracted,reused=reused)
         self.manifest["requests"][request_key] = report
         save(self.root / "manifest.json",self.manifest)
         return report

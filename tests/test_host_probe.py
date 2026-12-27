@@ -42,6 +42,13 @@ namespace PVZHE.ModEditor.ModSystem {
     public interface IXWModRuntimeEntry {}
     public class XWModRuntimeApi { public const int CurrentVersion = 3; }
     public class XWModManifest { public const int CurrentSchemaVersion = 3; }
+    public static class ModLoader {
+        public static bool ValidatePackageArchive(string path, out object manifest, out object info, out string reason) {
+            manifest = info = null;
+            reason = "fixture rejected the archive";
+            return !path.EndsWith("blocked.pmod");
+        }
+    }
 }
 public enum SampleKind { First = 2, Second = 7 }
 public class ProbeExample {
@@ -67,6 +74,15 @@ public class ProbeExample {
 
     def test_detects_host_runtime_from_assembly_reference(self):
         self.assertEqual(self.query()["runtimeMajor"], 10)
+
+    def test_release_archive_check_uses_host_verdict_and_diagnostic(self):
+        for name, code in (("ok.pmod", 0), ("blocked.pmod", 1)):
+            result = subprocess.run(["dotnet", str(self.executable), str(self.references),
+                                     "--validate-archive", str(self.folder / name)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, code)
+            if code:
+                self.assertIn("fixture rejected the archive", result.stderr)
 
     def test_method_details_distinguish_static_defaults_and_reference_parameters(self):
         entry = self.query("--types", "ProbeExample")[0]
@@ -113,7 +129,7 @@ public static class Sample {
                 z.writestr("extras/example.gd", b"fixture")
             with patch("sys.stderr", new_callable=io.StringIO) as log:
                 mod.review(path, False)
-                for label in ("网络通信", "0.36", "0.35", "动态加载", "安装更新", "原生调用", "外部程序", "动态脚本",
+                for label in ("网络通信", "0.35.1", "0.35.0", "动态加载", "安装更新", "原生调用", "外部程序", "动态脚本",
                               "libs/helper.DLL", "test-only!Example"):
                     self.assertIn(label, log.getvalue())
                 with self.assertRaisesRegex(ValueError, "compatibility warning"):

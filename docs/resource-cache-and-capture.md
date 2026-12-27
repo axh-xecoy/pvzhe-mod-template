@@ -12,7 +12,7 @@ python tools/mod.py extract --path 'Prefab/GUI/Button/MainButton.tscn' --depende
 python tools/mod.py extract --path 'Asset/Theme/MainTheme.tres' --dependencies
 ```
 
-省略 --pck 时使用prepare记录的包，省略 --output 时使用统一缓存；仍支持旧的显式 --pck/--output 原始提取。--dependencies递归跟踪文本中的res://引用，包括.import/.remap及其导入产物。脚本不存在、UID-only、运行时动态加载和编译代码依赖并不保证完整发现；unresolved列表必须保留，按需求继续确认，不能宣布已还原工程。
+省略 --pck 时使用prepare记录的包，省略 --output 时使用统一缓存；仍支持旧的显式 --pck/--output 原始提取。--dependencies递归跟踪文本中的res://引用，包括.import/.remap及其导入产物。对于[0.35.1 的二进制资源](wiki/updates/0.35.1.md#资源定位)，还会解析已核对的小端 RSRC v6 外部资源表。未支持的编码列在 unparsed，缺失引用列在 unresolved。脚本不存在、UID-only、运行时动态加载和编译代码依赖并不保证完整发现；unresolved列表必须保留，按需求继续确认，不能宣布已还原工程。
 
 缓存目录包含index.json、manifest.json和files/。索引记录PCK条目；清单记录PCK SHA-256、宿主DLL SHA-256、引擎/格式、提取器版本、提取文件MD5/SHA-256和请求依赖结果。catalog共用匹配发行身份，不额外复制素材。后续分析从匹配缓存开始，只有缺项才增量提取。
 

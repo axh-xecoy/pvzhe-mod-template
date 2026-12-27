@@ -72,6 +72,20 @@ class ProjectConfigTests(unittest.TestCase):
         self.assertCountEqual(list(findings([], [item])),
                               [(item["File"], "网络通信", client) for client in clients])
 
+    def test_host_validation_is_release_specific_and_independent_of_strict_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.pmod"
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("entry.dll", b"fixture")
+            inventory = json.dumps([dict(File="entry.dll", Symbols=[], Imports=[])])
+            with patch.object(mod, "run", return_value=inventory) as run:
+                mod.review(path, True)  # independent inspection
+                mod.review(path, True, release={"validatePackageArchive": False})
+                self.assertEqual(run.call_count, 2)
+                mod.review(path, False, release={"validatePackageArchive": True})
+                run.assert_called_with("dotnet", mod.PROBE, mod.WORK / "references",
+                                       "--validate-archive", path.resolve())
+
     def test_build_packages_selected_assembly_and_records_origin(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

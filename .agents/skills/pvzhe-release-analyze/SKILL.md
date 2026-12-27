@@ -13,9 +13,9 @@ description: 分析指定 PVZHE Windows C# 发行版的 PCK、程序集及 Mod �
 
 1. 读项目 README 与 `docs/compatibility.md`。确认发布目录内 EXE、PCK、`data_*` 运行时的对应关系；多个 PCK 要指定目标，不能任选。
 2. 在模板根目录执行 `python tools/mod.py prepare --game-dir '<发布目录>'`，必要时添加 `--pck '<PCK>'`。工具直接索引 PCK，从发布运行时或包内获取两个编译引用，再反射入口契约及常用服务。同时导入或校验.game/current（只另留old），初始化.game/current/resources版本索引，按 [缓存协议](../../../docs/resource-cache-and-capture.md) 核对PCK/DLL哈希；后续资源提取共用该目录，不靠修改时间判版本。不要访问内部源码或要求用户提供源码。
-3. 检查三个报告：PCK 格式/引擎/摘要、DLL 来源/摘要、api.json 的 runtimeMajor 与 release.json 的 targetFramework（0.35 为 10 / net10.0）、schema 与 runtime API、入口方法。游戏版本取发布 `project.binary`/文件名/实际启动记录，不能将程序集 `1.0.0.0` 误认为游戏版本。
+3. 检查三个报告：PCK 格式/引擎/摘要、DLL 来源/摘要、api.json 的 runtimeMajor 与 release.json 的 targetFramework（0.35.0 和 0.35.1 为 10 / net10.0）、schema 与 runtime API、入口方法。游戏版本取发布 `project.binary`/文件名/实际启动记录，不能将程序集 `1.0.0.0` 误认为游戏版本。
 4. 区分已证实接口和未知能力。`api.json` 仅摘要部分类型；新增能力按需分析发布 DLL 的公共类型、配置与资源。若进行反编译，只保留用户本地工作区中的分析材料，不把它加入模板分发。
-5. 将证据用于 `pvzhe-mod-develop`。发布更新必须重新准备，不能将旧接口、UID、注册键或 API 版本无条件套用。
+5. 将证据用于 `pvzhe-mod-develop`。发布更新必须重新准备，不能将旧接口、UID、注册键或 API 版本无条件套用。即使入口签名相同，补丁也可能调整[包校验行为](../../../docs/wiki/mod-review.md)和[资源导出形式](../../../docs/wiki/updates/0.35.1.md#资源定位)。
 
 验证：prepare 退出码 0，PCK 条目及头部可解析，引用摘要与来源完整，入口契约包含三个生命周期方法。再构建验证发布接口匹配；准备成功不等于 Mod 已运行。
 

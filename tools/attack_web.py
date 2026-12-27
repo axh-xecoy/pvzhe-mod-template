@@ -20,6 +20,19 @@ STATIC = Path(__file__).with_name("attack_web")
 ORIGIN_PRESETS = json.loads((STATIC / "origins.json").read_text(encoding="utf-8"))
 
 
+def session_presets(release):
+    sha = release.get("assemblies", {}).get("PlantsVsZombies.dll")
+    for baseline in ORIGIN_PRESETS["verifiedReleases"]:
+        if (baseline["pckSha256"], baseline["dllSha256"]) == (release.get("pckSha256"), sha):
+            catalog = copy.deepcopy(ORIGIN_PRESETS)
+            for name, point in baseline.get("originOverrides", {}).items():
+                preset = catalog["presets"][name]
+                preset["origin"] = list(point)
+                preset["reference"].update(x=point[0], y=point[1])
+            return catalog
+    raise ValueError("出弹位置预设需要按当前发行重新核对")
+
+
 def default_recipe(character="PlantPeaShooterSingle"):
     preset = ORIGIN_PRESETS["presets"]["pea-front"]
     return dict(format="pvzhe.attack-recipe", schemaVersion=19, id=uuid.uuid4().hex,
@@ -56,7 +69,11 @@ def validate_single_recipe(r):
         raise ValueError("起点偏移无效")
     if r["originPreset"] != "custom":
         p = ORIGIN_PRESETS["presets"].get(r["originPreset"])
-        if p is None or p["origin"] != origin or p.get("patternOnly",r["pattern"])!=r["pattern"]:
+        # Saved recipes retain the exact reference pose chosen on their original release.
+        known = p and (p["origin"] == origin or any(
+            b.get("originOverrides", {}).get(r["originPreset"]) == origin
+            for b in ORIGIN_PRESETS["verifiedReleases"]))
+        if not known or p.get("patternOnly",r["pattern"])!=r["pattern"]:
             raise ValueError("预设标识与起点不一致，请标为自定义")
     return r
 
@@ -232,10 +249,8 @@ class Editor:
         if self.output.exists() or self.state_path.exists():
             raise ValueError("请使用新的会话输出路径")
         self.config = config
-        if config:
-            sha = config.get("provenance", {}).get("release", {}).get("assemblies", {}).get("PlantsVsZombies.dll")
-            if sha and sha != ORIGIN_PRESETS["dllSha256"]:
-                raise ValueError("起点预设与发行程序集不匹配，需要重新核对预设")
+        release = config.get("provenance", {}).get("release", {}) if config else {}
+        self.presets = session_presets(release) if config else ORIGIN_PRESETS
         self.session_id = config["sessionId"] if config else uuid.uuid4().hex
         self.recipe = default_recipe(config["plant"]["key"] if config else "demo-plant")
         self.migration_note = None
@@ -278,8 +293,8 @@ class Editor:
     def state(self):
         c = self.config
         return dict(recipe=self.recipe, defaultRecipe=default_recipe(self.recipe["character"]), done=self.done, demo=c is None, viewOnly=self.view_only, migrationNote=self.migration_note,
-                    storageKey="pvzhe.attack-editor:" + digest([str(self.project_root), str(self.recipe_path), self.source_recipe_sha, self.source_plan_sha, ORIGIN_PRESETS["dllSha256"], self.view_only, "host-guidance-v1"]),
-                    originPresets=ORIGIN_PRESETS,
+                    storageKey="pvzhe.attack-editor:" + digest([str(self.project_root), str(self.recipe_path), self.source_recipe_sha, self.source_plan_sha, digest(self.presets["presets"]), self.view_only, "host-guidance-v1"]),
+                    originPresets=self.presets,
                     canvas=c["canvas"] if c else [1080, 600],
                     backgroundCrop=c.get("backgroundCrop", [0, 0, *c["canvas"]]) if c else None,
                     plant=c["plant"] if c else dict(position=[340, 321], imageOrigin=[60, 95], scale=1),

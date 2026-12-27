@@ -198,10 +198,14 @@ def _prepare(args):
 def verify_references():
     evidence = json.loads((WORK / "release.json").read_text(encoding="utf-8"))
     if (ROOT / 'game-compatibility.json').exists():
-        from game_environment import active
+        from game_environment import active, release_policy
         slot, environment = active(ROOT)
         if evidence.get('environmentFingerprint') != environment['fingerprint'] or Path(evidence['pck']).resolve() != slot / environment['pck']:
             raise ValueError('Prepared references do not match .game/current; run prepare before building')
+        policy = release_policy(ROOT, environment)
+        if {k: v['sha256'] for k, v in evidence['assemblies'].items()} != policy['assemblies']:
+            raise ValueError('Prepared DLL identities differ from the supported release; run prepare')
+        evidence['validatePackageArchive'] = policy.get('validatePackageArchive', False)
     for name, item in evidence["assemblies"].items():
         if sha(WORK / "references" / name) != item["sha256"]:
             raise ValueError(f"Changed reference: {name}; run prepare again")
@@ -262,8 +266,8 @@ def _build(args):
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, data)
         check_package(temp, release=getattr(args, "release", False))
-        review(temp, getattr(args, "strict", False), entry=m["runtimeAssembly"])
         evidence = verify_references()
+        review(temp, getattr(args, "strict", False), entry=m["runtimeAssembly"], release=evidence)
         temp.replace(PACKAGE)
     finally:
         temp.unlink(missing_ok=True)
@@ -330,7 +334,7 @@ def check_id_conflicts(metadata, args):
                              "--allow-update only permits a confirmed update of the same package filename")
 
 
-def review(path, strict, *, entry=None):
+def review(path, strict, *, entry=None, release=None):
     from mod_review import findings
     inventory = json.loads(run("dotnet", PROBE, "--inventory", path.resolve(), capture=True))
     with zipfile.ZipFile(path) as archive:
@@ -344,7 +348,9 @@ def review(path, strict, *, entry=None):
     for file, category, detail in issues:
         print(f"WARNING [{category}] {file} - {detail}", file=sys.stderr)
     if any(category == "网络通信" for _, category, _ in issues):
-        print("0.36 联网限制预警：0.35 默认仅提示。请核对实际用途，引用本身不能证明发生了联网。", file=sys.stderr)
+        print("0.35.1 宿主会检查受限联网调用。类型引用仅供排查，0.35.0 默认仅提示。", file=sys.stderr)
+    if release and release.get("validatePackageArchive"):
+        run("dotnet", PROBE, WORK / "references", "--validate-archive", path.resolve())
     if issues:
         message = f"{len(issues)} compatibility warning(s). See docs/wiki/mod-review.md"
         if strict:
@@ -366,7 +372,7 @@ def check(args):
             raise ValueError("Packaged manifest differs from current mod.json; rebuild before release")
     check_id_conflicts(metadata, args)
     probe_build()
-    review(PACKAGE, getattr(args, "strict", False), entry=metadata["runtimeAssembly"])
+    review(PACKAGE, getattr(args, "strict", False), entry=metadata["runtimeAssembly"], release=verify_references())
     print(f"PASS: package metadata and contents checked: {PACKAGE}")
     if getattr(args, "release", False) and not getattr(args, "mods_dir", None):
         print("Local Mod ID conflicts not checked; use --mods-dir. Global uniqueness is not verified.")
@@ -446,6 +452,8 @@ def extract(args):
     print(f"Cache: {cache.files}; extracted={report['extracted']}; reused={report['reused']}")
     if report["unresolved"]:
         print("Unresolved dependencies (not source recovery): " + ", ".join(report["unresolved"]))
+    if report["unparsed"]:
+        print("Binary dependencies not inspected: " + ", ".join(report["unparsed"]))
 
 
 def main():

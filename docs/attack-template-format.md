@@ -11,7 +11,7 @@
 文件外壳为 `format: pvzhe.attack-template`、`schemaVersion: 1`，必含 `id/name/createdAt/updatedAt/reference/design/extensions`。
 
 - `design` 是既有 `pvzhe.attack-composition` v2（也可读取受支持的单项 recipe/schema19）。它是可编辑的唯一设计来源，保存所有组、图层及参数，不把编译结果当原始设计。
-- `reference` 记录 `presetDllSha256`、坐标与单位：原点为植物根节点的逻辑像素；画面 Y 向下；角度单位度、0°向右顺时针。`speedBaseline=300` 为当前普通豌豆参考逻辑像素/秒，界面射速倍率乘此基准；时间为秒，消失距离以地图格宽换算出弹点至当前位置的直线距离，0不限；不是攻击触发范围。版本变更需重新核验，不能仅改摘要绕过。
+- `reference` 记录基础预设目录的 `presetDllSha256`、坐标与单位。当前发行身份以素材会话为准。0.35.1 新选小喷菇采用本版标记，加载已有模板保留原 `origin`。坐标约定：原点为植物根节点的逻辑像素；画面 Y 向下；角度单位度、0°向右顺时针。`speedBaseline=300` 为当前普通豌豆参考逻辑像素/秒，界面射速倍率乘此基准；时间为秒，消失距离以地图格宽换算出弹点至当前位置的直线距离，0不限；不是攻击触发范围。版本变更需重新核验，不能仅改摘要绕过。
 - `extensions` 为带命名空间的扩展对象，保存时保留；未来改变必需语义要提升 schemaVersion，不能把未知必需字段静默当成默认值。当前不支持的新版本明确拒绝。
 
 AI 使用模板时先验证 envelope 与匹配的发行基准，再读取 `design`。叶子攻击独立循环；非投掷射速乘祖先倍率，投掷忽略射速倍率；攻击频率倍率相乘后除入叶子 intervalSeconds，祖先与自身 startDelaySeconds 相加作为首次启动延迟。shotDelaySeconds 是同轮相邻弹药间隔，不能误用作每轮额外间隔。树结构/范围经现有 validate_recipe 校验，compile_recipe 编译为 schema5 发射计划。空组可保存，全部为空不能采用。

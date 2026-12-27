@@ -50,7 +50,7 @@ def lease(root):
         os.close(handle); lock.unlink()
 
 
-def compatible(root, manifest):
+def release_policy(root, manifest):
     policy_path = Path(root) / 'game-compatibility.json'
     if not policy_path.is_file(): raise ValueError('Template has no declared compatibility policy; verify its baseline before using this game')
     policy = json.loads(policy_path.read_text(encoding='utf-8'))
@@ -59,8 +59,12 @@ def compatible(root, manifest):
         if (release['pckSha256'] == manifest['pckSha256']
             and release['assemblies'] == manifest['assemblies']
             and release['engine'] == manifest['engine']):
-            return release['version']
+            return release
     raise ValueError('Game does not match this template compatibility policy; obtain a supported release or use maintainer analysis-only preparation')
+
+
+def compatible(root, manifest):
+    return release_policy(root, manifest)['version']
 
 
 def inspect(game_dir, pck=None):

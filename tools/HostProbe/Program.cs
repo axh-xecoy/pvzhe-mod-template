@@ -27,7 +27,26 @@ const string ns = "PVZHE.ModEditor.ModSystem.";
 var contract = host.GetType(ns + "IXWModRuntimeEntry", true)!;
 var api = host.GetType(ns + "XWModRuntimeApi", true)!;
 var manifest = host.GetType(ns + "XWModManifest", true)!;
-if (args.Length > 1 && args[1] == "--types")
+if (args is [_, "--validate-archive", var archive])
+{
+    // Use the prepared release's public archive validator, never load the packaged DLL here.
+    try
+    {
+        var loader = host.GetType(ns + "ModLoader", true)!;
+        var validate = loader.GetMethod("ValidatePackageArchive", BindingFlags.Public | BindingFlags.Static)
+            ?? throw new MissingMethodException(loader.FullName, "ValidatePackageArchive");
+        object?[] values = [Path.GetFullPath(archive), null, null, null];
+        if (validate.Invoke(null, values) is not true)
+            throw new InvalidDataException($"ModLoader.ValidatePackageArchive: {values[3]}");
+        Console.WriteLine("Released ModLoader.ValidatePackageArchive passed.");
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine(error.GetBaseException().Message);
+        Environment.ExitCode = 1;
+    }
+}
+else if (args.Length > 1 && args[1] == "--types")
 {
     int memberIndex = Array.IndexOf(args, "--member");
     string? memberFilter = null;

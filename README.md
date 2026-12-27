@@ -1,6 +1,6 @@
 # PVZHE 最小 Mod 模板
 
-面向玩家与 AI 的 Hello World 项目。当前以**已发布的 Windows C# 游戏 0.35.0**为默认基线，编译自己的 C# DLL，并打包为游戏原生 `.pmod`。保留 game-compatibility.json 中已声明摘要的 0.34.0、0.33.0、0.32.0、0.31.0 与 0.30.0 输入支持，旧版各功能证据按原记录界定；0.35 差异与验收见[升级记录](docs/upgrade-0.35.0.md)。无需游戏源码，也不分发游戏程序集、贴图或解包内容。
+面向玩家与 AI 的 Hello World 项目。当前以**已发布的 Windows C# 游戏 0.35.1**为默认基线，编译自己的 C# DLL，并打包为游戏原生 `.pmod`。保留 game-compatibility.json 中已声明摘要的 0.35.0、0.34.0、0.33.0、0.32.0、0.31.0 与 0.30.0 输入支持，旧版各功能证据按原记录界定；0.35.1 差异与验收见[升级记录](docs/upgrade-0.35.1.md)。无需游戏源码，也不分发游戏程序集、贴图或解包内容。
 
 示例启用后，在主菜单左上角显示 `Hello World! · PVZHE Mod`，同时记录初始化、全部 Mod 加载完成与 UI 挂载日志。详细兼容依据与实测记录见 [兼容说明](docs/compatibility.md)。
 
@@ -10,12 +10,12 @@
 
 ## 开发环境
 
-- Windows x64；拥有完整的受支持C#发布目录，推荐0.35.0（EXE、PCK、`data_PlantsVsZombies_windows_x86_64/`）。支持的准确摘要见game-compatibility.json，其他发行先分析，不能仅凭同一版本号默认兼容。
+- Windows x64；拥有完整的受支持C#发布目录，推荐0.35.1（EXE、PCK、`data_PlantsVsZombies_windows_x86_64/`）。支持的准确摘要见game-compatibility.json，其他发行先分析，不能仅凭同一版本号默认兼容。
 - .NET **10.0 SDK**，最低 10.0.100，实测 10.0.405。在模板根目录运行 `dotnet --version` 应显示 10.0.x。游戏自带的运行时无法编译 Mod。
 - Python **3.11+**，实测 3.12；核心构建/解包仅使用标准库。网页运行只需本地浏览器；可选素材捕获及旧版图片位置预览需要 Pillow；游戏内拖拽组件不依赖Python GUI。
 - PowerShell；以下命令在模板根目录执行。若系统使用 `py -3`，将 `python` 替换为 `py -3`。
 
-`prepare` 按发行 DLL 自动选择目标框架。0.35 使用 `net10.0`，已支持的 0.30–0.34 仍生成 `net9.0`。两者都用 SDK 10 构建，旧版若缺少 .NET 9 引用包，首次还原需要联网。
+`prepare` 按发行 DLL 自动选择目标框架。0.35.0 和 0.35.1 使用 `net10.0`，已支持的 0.30–0.34 仍生成 `net9.0`。两者都用 SDK 10 构建，旧版若缺少 .NET 9 引用包，首次还原需要联网。
 
 最小示例不需要安装 Godot 编辑器、导出模板或解包完整游戏工程。发布包携带 `GodotSharp.dll` 与 `PlantsVsZombies.dll`，工具直接使用这两个文件作为编译引用。需要编辑场景时，再安装与发布引擎匹配的 Godot .NET 版本；本次发布 PCK 标记为 **4.8.0**。
 
@@ -43,7 +43,7 @@ python tools/mod.py build
 python tools/mod.py check
 ```
 
-`build` 和 `check` 会提示联网等依赖风险，含 `--release` 在内的默认流程不会仅因这些提示失败。需要将所有提示视为失败时再加 `--strict`。已有包可用 `python tools/mod.py review dist/hello-world.pmod` 单独检查。见[联网预警、排查示例与检查范围](docs/wiki/mod-review.md)。
+**0.35.1 已加入联网限制。** `build` 和 `check` 会调用当前 0.35.1 发行版的公开包校验，宿主拒绝时直接失败。0.35.0 保持原检查方式。模板自身的依赖提示只有显式加 `--strict` 才会阻断。独立 `python tools/mod.py review dist/hello-world.pmod` 只做静态排查。见[适用范围与处理方式](docs/wiki/mod-review.md)。
 
 将 `$game` 换为自己的发布目录。目录内多个 PCK 时，显式添加 `--pck '完整路径.pck'`。prepare 将匹配兼容摘要的发行文件导入忽略提交的 `.game/current/`，最多另留一个 `.game/old/`。以后直接执行 `python tools/mod.py prepare` 复用当前环境。准备步骤读取 PCK 与 `project.binary`，记录摘要和资源索引，通过程序集反射提取 Mod 接口，报告及编译引用保存在 `.work/`，按需资源缓存在 `.game/current/resources/`。它不会读取游戏源码。见 [本地环境与更新](docs/game-environment.md) 及 [资源缓存](docs/resource-cache-and-capture.md)。
 
@@ -101,7 +101,7 @@ python tools/mod.py verify --log $log
 
 验证成功生成 `dist/verification.json`，记录包与日志摘要，并核对最后一次初始化的 DLL 摘要是否与当前产物一致。该命令检查运行日志，不代替肉眼检查文字位置。关闭或卸载请通过 Mod 管理禁用并重启，之后可删除对应 `.pmod`。
 
-安卓真机请先查看[安装与验证条件](.agents/skills/pvzhe-mod-verify/references/android-device-testing.md)。社区记录来自 0.32 调试包，当前 0.35 验收范围仅覆盖 Windows C# 发行版。
+安卓真机请先查看[安装与验证条件](.agents/skills/pvzhe-mod-verify/references/android-device-testing.md)。社区记录来自 0.32 调试包，当前 0.35.1 验收范围仅覆盖 Windows C# 发行版。
 
 ## 自动运行验证（独立存档）
 
@@ -111,9 +111,9 @@ python tools/runtime_test.py
 
 该脚本复用 `.game/current/runtime/` 中的隔离运行环境，只重写一份测试 PCK，不为每轮复制整套游戏。在该副本内修改应用名和用户目录开关，加入测试专用 GDScript 驱动。驱动等加载页原有 `StartButton` 可见且可用后触发其按钮信号，进入主菜单，等待过渡完成并截图。测试不修改原始发行文件、宿主 C# 代码或 Mod 产物。
 
-每次测试在 `%APPDATA%\Godot\app_userdata\PVZHE Mod Template Test <随机标识>` 创建独立数据，路径记录在本轮 `.work/runtime/<随机标识>/userdata-path.txt`；不使用原游戏存档。测试会打开一个 OpenGL 游戏窗口，成功截图后自动退出（通常约 20 秒；90 秒为帧数退出上限，120 秒为进程超时）。游戏必须能在此电脑上运行，并且 EXE 与 PCK 同名。首次初始化运行环境预留约 1 GB 空间，后续只新增本轮证据。不要同时运行多份测试。
+每次测试在 `%APPDATA%\Godot\app_userdata\PVZHE Mod Template Test <随机标识>` 创建独立数据，路径记录在本轮 `.work/runtime/<随机标识>/userdata-path.txt`；不使用原游戏存档。测试会打开一个 OpenGL 游戏窗口，成功截图后自动退出（通常约 20 秒；90 秒为帧数退出上限，120 秒为进程超时）。游戏必须能在此电脑上运行，并且 EXE 与 PCK 同名。0.35.1 单个运行环境连同索引实测约 1.56 GB，另需为可选旧版、按需解包和测试证据预留空间。不要同时运行多份测试。
 
-测试仅启用示例，结束时恢复测试目录原有启用状态；日志、驱动与PCK还原记录保留在本轮证据目录，截图另存 `dist/hello-world.png`。新存档会显示用户名弹窗，不影响左上角文字验收，测试不会填写用户资料。此脚本当前只支持 Windows、未加密独立 PCK v4。发布版禁止 `--main-pack` 路径覆盖，故隔离环境使用同名 EXE/PCK。此版本在本机 `--headless` 会发生原生崩溃，自动测试使用真实图形窗口。整理旧副本使用 [磁盘整理工具](docs/game-environment.md#证据与磁盘整理)，不删除整份证据目录。
+测试仅启用示例，结束时恢复测试目录原有启用状态；日志、驱动与PCK还原记录保留在本轮证据目录，截图另存 `dist/hello-world.png`。新存档会显示用户名弹窗，不影响左上角文字验收，测试不会填写用户资料。此脚本当前只支持 Windows、未加密独立 PCK v4。发布版禁止 `--main-pack` 路径覆盖，故隔离环境使用同名 EXE/PCK。自动测试使用真实图形窗口，本轮未验证 `--headless`。整理旧副本使用 [磁盘整理工具](docs/game-environment.md#证据与磁盘整理)，不删除整份证据目录。
 
 用户名提示是独立新存档的预期行为；关闭提示不等于已经建档。涉及交互或保存的验证，按 [首次启动处理](.agents/skills/pvzhe-mod-verify/references/first-run.md) 满足对应前提。内置脚本只验证两个固定示例，自定义 Mod 应按玩家需求补充测试场景。
 
@@ -127,6 +127,8 @@ python tools/mod.py extract --pck '游戏完整路径.pck' --path 'Asset/Config/
 python tools/mod.py extract --pck '游戏完整路径.pck' --prefix 'Asset/Config/Map/' --output '.work/extracted'
 ```
 
+0.35.1 中部分场景与配置改为二进制导出。按[资源定位示例](docs/wiki/updates/0.35.1.md#资源定位)使用逻辑路径和 `--dependencies` 跟随映射，Mod 仍引用原始 `res://` 路径。
+
 输出保持资源相对路径并核验 PCK MD5；已存在相同文件可重复执行，不同内容拒绝覆盖。支持独立未加密 PCK v2/v3/v4；遇到嵌入式、加密、稀疏包或差分包会明确失败。解包是原始文件提取，不是还原 Godot 编辑器工程：`.ctex`、`project.binary`、`.gdc` 等仍可能是导入或编译格式，发布包也不保证含 `.cs` 源码。程序集反射、配置与 `.remap` 信息足以完成本示例；更复杂 Mod 应从发布证据核对类型、注册键和资源依赖。
 
 ## 目录与开发规范
@@ -137,7 +139,7 @@ python tools/mod.py extract --pck '游戏完整路径.pck' --prefix 'Asset/Confi
 | `src/HelloMod/Entry.cs` | 生命周期入口、宿主挂载点订阅 |
 | `src/HelloMod/HelloMod.csproj` | 普通 .NET 类库；宿主引用不复制到输出 |
 | `tools/mod.py`、`tools/pck.py` | 发布包准备、解包、构建、安装、日志验证 |
-| `tools/HostProbe/` | 仅反射发布程序集，不调用游戏入口 |
+| `tools/HostProbe/` | 探测发行程序集、校验入口与包，不启动游戏 |
 | `tools/runtime_test.py` | 独立发布副本的实际游戏验证 |
 | `.agents/skills/` | 需求引导、发布准备、制作、验证与版本迁移 Skills；详细参考按需读取 |
 | `docs/`、`docs/wiki/` | 兼容证据、扩展原则与按版本组织的游戏操作知识 |
@@ -154,7 +156,7 @@ python tools/mod.py extract --pck '游戏完整路径.pck' --prefix 'Asset/Confi
 
 ## 给 AI 的入口
 
-[开发 Wiki](docs/wiki/README.md) 以[0.35增量入口](docs/wiki/updates/0.35.0.md)组织当前差异，沿用未变化的0.30主题正文，涵盖启动、测试关卡、原版组件、战斗服务、资源、设置和构建。AI先匹配当前入口的沿用/覆盖关系，再读任务主题；原页实测标签保留原发行范围，不表示新版全部重验。功能流程仍由Skills引导。
+[开发 Wiki](docs/wiki/README.md) 以[0.35.1增量入口](docs/wiki/updates/0.35.1.md)组织当前差异，沿用未变化的0.30主题正文，涵盖启动、测试关卡、原版组件、战斗服务、资源、设置和构建。AI先匹配当前入口的沿用/覆盖关系，再读任务主题；原页实测标签保留原发行范围，不表示新版全部重验。功能流程仍由Skills引导。
 
 玩家提出功能需求时，AI 先使用 **pvzhe-mod-guide** 理解意图和上下文。缺少影响用途、位置或行为且无法合理推断的信息时询问；原版组件选择、资源路径和技术接入由 AI 处理。无需玩家主动要求复用组件或知道 Skill 名称。
 

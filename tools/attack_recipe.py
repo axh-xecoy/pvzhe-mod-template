@@ -7,7 +7,7 @@ import uuid
 
 from attack_model import digest, file_sha, load_session, save
 from attack_plan import bind_implementation, design_digest, same_design, implementation_changes, load_plan, store_plan
-from attack_web import ORIGIN_PRESETS, compile_recipe, load_recipe
+from attack_web import ORIGIN_PRESETS, compile_recipe, load_recipe, session_presets
 
 
 def check_release(config, root):
@@ -19,10 +19,7 @@ def check_release(config, root):
     provenance = config.get("provenance", {})
     if provenance.get("releaseCacheKey") != cache.key or digest(provenance.get("release")) != digest(cache.identity):
         raise ValueError("素材会话与当前发行基线不同，不能沿用；请重新准备匹配素材")
-    if not any(cache.identity.get('pckSha256') == baseline['pckSha256']
-               and cache.identity['assemblies'].get('PlantsVsZombies.dll') == baseline['dllSha256']
-               for baseline in ORIGIN_PRESETS.get('verifiedReleases', [])):
-        raise ValueError("出弹位置预设需要按当前发行重新核对")
+    session_presets(cache.identity)
     if not {"background", "plant", "target"}.issubset(config["assets"]):
         raise ValueError("缺少草坪、植物或目标透明素材")
 

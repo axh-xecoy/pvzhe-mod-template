@@ -27,6 +27,28 @@ class RecipeWorkflowTests(unittest.TestCase):
                     identity['pckSha256'] = 'unknown-resource-pack'
                     with self.assertRaisesRegex(ValueError, '预设'): check_release(config, root)
 
+    def test_editor_uses_release_pose_without_moving_saved_shots(self):
+        from attack_web import compile_recipe
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _, config = self.fixture(root)
+            old = ORIGIN_PRESETS["presets"]["puff"]["origin"]
+            baseline = next(b for b in ORIGIN_PRESETS["verifiedReleases"] if b["release"] == "0.35.1")
+            release = config["provenance"]["release"]
+            release.update(pckSha256=baseline["pckSha256"], assemblies={"PlantsVsZombies.dll":baseline["dllSha256"]})
+            editor = Editor(root / "result.json", config=config, project_root=root)
+            point = editor.state()["originPresets"]["presets"]["puff"]["origin"]
+            self.assertAlmostEqual(point[1], 32.818176, places=5)
+            self.assertAlmostEqual(old[1], 15.824448, places=5)
+            for origin in (old, point):
+                recipe = dict(default_recipe(), originPreset="puff", origin=origin, radius=0)
+                self.assertEqual(compile_recipe(recipe)["groups"][0]["items"][0]["launch"]["offset"], origin)
+            with self.assertRaises(ValueError):
+                compile_recipe(dict(recipe, origin=[14, 31]))
+            release["pckSha256"] = "wrong"
+            with self.assertRaisesRegex(ValueError, "预设"):
+                Editor(root / "wrong.json", config=config, project_root=root)
+
     def fixture(self, root):
         assets = {}
         for name in ("background", "plant", "target"):
@@ -38,7 +60,7 @@ class RecipeWorkflowTests(unittest.TestCase):
                       target=dict(position=[830,321], imageOrigin=[128,190], speed=0),
                       grid=dict(begin=[260,75],size=[80,98],rows=5),
                       plan=default_plan(), binding=dict(action="primary"),
-                      provenance=dict(releaseCacheKey="fixture-release",release=dict(assemblies={"PlantsVsZombies.dll":ORIGIN_PRESETS["dllSha256"]})))
+                      provenance=dict(releaseCacheKey="fixture-release",release=dict(pckSha256=ORIGIN_PRESETS["verifiedReleases"][0]["pckSha256"], assemblies={"PlantsVsZombies.dll":ORIGIN_PRESETS["dllSha256"]})))
         session = root / "session.json"
         save(session, config)
         return session, load_session(session)
