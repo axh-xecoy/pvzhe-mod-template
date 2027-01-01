@@ -9,7 +9,7 @@ description: 为 PVZHE Mod 创建章节与独立关卡，组织目录、选关�
 
 输入：经过 mod-guide 澄清的地图/玩法、难度或波次、选卡规则、结束条件与奖励意图。输出：自己的关卡 JSON、目录注册与可进入的入口。
 
-已有地图上的波次与选卡留在本Skill；新增背景/网格/道路/地形转pvzhe-map-create，需新角色时组合plant-create或zombie-create。
+0.36.0 的选关路径回退、模仿卡和天降阳光拆分见[关卡与卡片](../../../docs/wiki/updates/0.36.0.md#关卡与卡片)。已有地图上的波次与选卡留在本Skill；新增背景/网格/道路/地形转pvzhe-map-create，需新角色时组合plant-create或zombie-create。
 
 新建/追加章节或多关卡时读 [章节组织](references/chapters.md)；新模式入口、独立页面及直达/嵌套路线组合 [mode-create](../pvzhe-mode-create/SKILL.md)。章节是关卡组织层，不等于新的战斗玩法。
 

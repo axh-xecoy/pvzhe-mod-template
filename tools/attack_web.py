@@ -29,12 +29,14 @@ def session_presets(release):
                 preset = catalog["presets"][name]
                 preset["origin"] = list(point)
                 preset["reference"].update(x=point[0], y=point[1])
+            for name, path in baseline.get("markerPathOverrides", {}).items():
+                catalog["presets"][name]["reference"]["path"] = path
             return catalog
     raise ValueError("出弹位置预设需要按当前发行重新核对")
 
 
-def default_recipe(character="PlantPeaShooterSingle"):
-    preset = ORIGIN_PRESETS["presets"]["pea-front"]
+def default_recipe(character="PlantPeaShooterSingle", *, presets=ORIGIN_PRESETS):
+    preset = presets["presets"]["pea-front"]
     return dict(format="pvzhe.attack-recipe", schemaVersion=19, id=uuid.uuid4().hex,
                 character=character, pattern="straight", count=1, spread=45, direction=0., spacing=20., angleOffset=0., trackingStrength=2.,
                 ammo="normal", deploymentSeconds=.15, shotDelaySeconds=0., intervalSeconds=1.5, speed=300., rangeCells=0., radius=preset["radius"],
@@ -252,7 +254,7 @@ class Editor:
         release = config.get("provenance", {}).get("release", {}) if config else {}
         self.presets = session_presets(release) if config else ORIGIN_PRESETS
         self.session_id = config["sessionId"] if config else uuid.uuid4().hex
-        self.recipe = default_recipe(config["plant"]["key"] if config else "demo-plant")
+        self.recipe = default_recipe(config["plant"]["key"] if config else "demo-plant", presets=self.presets)
         self.migration_note = None
         source = self.recipe_path
         if recover and not view_only:
@@ -292,7 +294,7 @@ class Editor:
 
     def state(self):
         c = self.config
-        return dict(recipe=self.recipe, defaultRecipe=default_recipe(self.recipe["character"]), done=self.done, demo=c is None, viewOnly=self.view_only, migrationNote=self.migration_note,
+        return dict(recipe=self.recipe, defaultRecipe=default_recipe(self.recipe["character"], presets=self.presets), done=self.done, demo=c is None, viewOnly=self.view_only, migrationNote=self.migration_note,
                     storageKey="pvzhe.attack-editor:" + digest([str(self.project_root), str(self.recipe_path), self.source_recipe_sha, self.source_plan_sha, digest(self.presets["presets"]), self.view_only, "host-guidance-v1"]),
                     originPresets=self.presets,
                     canvas=c["canvas"] if c else [1080, 600],

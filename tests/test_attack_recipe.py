@@ -49,6 +49,31 @@ class RecipeWorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "预设"):
                 Editor(root / "wrong.json", config=config, project_root=root)
 
+    def test_036_session_default_reset_and_reopen_preserve_correct_origins(self):
+        from attack_web import compile_recipe
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _, config = self.fixture(root)
+            baseline = next(b for b in ORIGIN_PRESETS["verifiedReleases"] if b["release"] == "0.36.0")
+            config["provenance"]["release"] = dict(
+                pckSha256=baseline["pckSha256"], assemblies={"PlantsVsZombies.dll": baseline["dllSha256"]})
+            editor = Editor(root / "fresh.json", config=config, project_root=root)
+            state = editor.state()
+            presets = state["originPresets"]["presets"]
+            self.assertAlmostEqual(presets["pea-front"]["origin"][0], 30.21646, places=4)
+            self.assertTrue(presets["pea-back"]["reference"]["path"].endswith("HeadLeft/MouthSlot/Marker2D"))
+            self.assertAlmostEqual(presets["pea-back"]["origin"][1], -12.01407, places=4)
+            self.assertAlmostEqual(presets["puff"]["origin"][1], 32.81818, places=4)
+            for key in ("recipe", "defaultRecipe"):
+                self.assertEqual(state[key]["origin"], presets["pea-front"]["origin"])
+                compile_recipe(state[key])
+            old = default_recipe()
+            self.assertNotEqual(old["origin"], state["recipe"]["origin"])
+            save(root / "saved.recipe.json", old)
+            reopened = Editor(root / "reopen.json", root / "saved.recipe.json", config, project_root=root)
+            self.assertEqual(reopened.recipe, old)
+            self.assertEqual(reopened.state()["defaultRecipe"]["origin"], state["recipe"]["origin"])
+
     def fixture(self, root):
         assets = {}
         for name in ("background", "plant", "target"):

@@ -12,7 +12,7 @@
 
 ## 新角色的关键检查
 
-0.35.1 先查[角色场景变化](../../../../docs/wiki/updates/0.35.1.md#角色场景与注册)，从具体角色的完整场景派生，核对根脚本、MainStateMachineDefinition 和 ComponentSet。不要把共用的 TowerDefenseCharacterVisual 当成可直接生成的完整角色。
+0.36.0 先查[角色场景变化](../../../../docs/wiki/updates/0.36.0.md#角色场景与注册)，从具体角色的完整场景派生，核对根脚本、MainStateMachineDefinition 和 ComponentSet。不要把共用的 TowerDefenseCharacterVisual 当成可直接生成的完整角色。
 
 优先评估“复用宿主骨架、修改自有配置、托管注册”的最小路线；复用宿主根类型无需仅为新身份新建 Companion 类。需要新托管子类时才调查 `metadata/mod_character_*` 与 `CompanionOnly`；本轮未验收该路线。共同检查：
 

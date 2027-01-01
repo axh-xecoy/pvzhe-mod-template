@@ -174,7 +174,30 @@
         ]
       },
       "evidence": "0.35.1 capture: speed 300, nominal 1.5s, observed 1.3917s, normal hitbox (-18,-37,44,70). PuffShroom Idle frame 2 reference pose remeasured. See docs/upgrade-0.35.1.md."
+    },
+    {
+      "release": "0.36.0",
+      "pckSha256": "c0d4afa7e37afe5402077d6f6c27d0ddb4c1e677fec42802e19b3f03160078fe",
+      "dllSha256": "a94a1a797dc791d384611f92002ae4e0febcd75bfd0d070b0709b0fa738d9135",
+      "originOverrides": {
+        "pea-front": [
+          30.2164611816406,
+          -12.7578582763672
+        ],
+        "pea-back": [
+          -45.2704010009766,
+          -12.0140686035156
+        ],
+        "puff": [
+          14.0,
+          32.8181762695312
+        ]
+      },
+      "markerPathOverrides": {
+        "pea-back": "SpriteGroup/TransformPoint/SplitPea/HeadLeft/MouthSlot/Marker2D"
+      },
+      "evidence": "0.36 release: pea-front BodyIdle 3, pea-back BodyIdle 2 via MouthSlot. PuffShroom Idle 2 within 0.1 px of 0.35.1. Rechecked starfruit ports and corn shot. See docs/upgrade-0.36.0.md."
     }
   ],
-  "verificationNote": "Origin geometry from 0.30 reference poses unless overridden for a verified release; 0.31 scene/animation dependencies and live marker paths reviewed, starfruit offsets remeasured. Fresh captures measure speed, cadence and hitbox per release (0.32, 0.33, 0.34, 0.35, 0.35.1). Reference pose is not a fixed animated muzzle. Per-release details stay in docs/wiki/updates/."
+  "verificationNote": "Origin geometry from 0.30 reference poses unless overridden for a verified release; 0.31 scene/animation dependencies and live marker paths reviewed, starfruit offsets remeasured. Fresh captures measure speed, cadence and hitbox per release (0.32, 0.33, 0.34, 0.35, 0.35.1, 0.36). Reference pose is not a fixed animated muzzle. Per-release details stay in docs/wiki/updates/."
 }

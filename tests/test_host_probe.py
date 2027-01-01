@@ -129,7 +129,7 @@ public static class Sample {
                 z.writestr("extras/example.gd", b"fixture")
             with patch("sys.stderr", new_callable=io.StringIO) as log:
                 mod.review(path, False)
-                for label in ("网络通信", "0.35.1", "0.35.0", "动态加载", "安装更新", "原生调用", "外部程序", "动态脚本",
+                for label in ("网络通信", "0.36.0", "0.35.1", "0.35.0", "动态加载", "安装更新", "原生调用", "外部程序", "动态脚本",
                               "libs/helper.DLL", "test-only!Example"):
                     self.assertIn(label, log.getvalue())
                 with self.assertRaisesRegex(ValueError, "compatibility warning"):

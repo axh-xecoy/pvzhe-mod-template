@@ -2,7 +2,7 @@
 
 来自社区通用Mod的投射物配置/覆盖资料，见 [提取清单](../../../../docs/community-skill-extraction.md)。下列为发行核对线索，不是当前宿主全部投射物的固定协议。
 
-按PCK索引确认ProjectileResource注册表与目标配置；原有键用于明确覆盖，新键用于本Mod注册。社区候选路径为Resources/Projectiles/<Key>.tres，需与声明和实际加载类别对应，不能仅放进ZIP就当作可用。
+按 PCK 索引核对注册表与目标配置。[0.36.0 双表查找](../../../../docs/wiki/updates/0.36.0.md#资源定位)同时查 ProjectileResource 和 ProjectileRegistry.Projectiles。即使 UID 沿用，资源类也可能变化。原有键用于明确覆盖，新键用于本Mod注册。社区候选路径为Resources/Projectiles/<Key>.tres，需与声明和实际加载类别对应，不能仅放进ZIP就当作可用。
 
 0.30基础路线见 [内容接入](../../../../docs/wiki/0.30.0/content-authoring.md)：托管深复制宿主投射物配置、设置自有运行name后Provide；把发射资源指向此键，并核对创建数据的伤害覆盖。运行对象不一定有独立Node，优先用宿主发射/命中扩展点与实际表现收证，树中未找到TowerDefenseProjectile不等于没有发射。
 

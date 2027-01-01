@@ -18,4 +18,4 @@ description: 对 PVZHE 发布 PCK 建立资源索引并按需提取配置、资�
 
 适用范围：独立、未加密的 Godot PCK v2/v3/v4。遇到不支持格式或校验失败，保留原包并报告，不跳过校验继续开发。
 
-0.35.1 混用文本和二进制导出。先查逻辑路径及 .remap/.import，再用 `--dependencies` 跟随映射与支持的 RSRC 外部资源表。核对 unresolved 和 unparsed，不能从二进制表推断节点变换，也不把映射文件当作场景。见[新版定位示例](../../../docs/wiki/updates/0.35.1.md#资源定位)。
+0.35.1 和 0.36.0 混用文本和二进制导出。先查逻辑路径及 .remap/.import，再用 `--dependencies` 跟随映射与支持的 RSRC 外部资源表。核对 unresolved 和 unparsed，不能从二进制表推断节点变换，也不把映射文件当作场景。见[新版定位示例](../../../docs/wiki/updates/0.35.1.md#资源定位)。

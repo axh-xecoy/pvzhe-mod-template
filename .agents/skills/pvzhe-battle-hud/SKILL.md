@@ -9,7 +9,7 @@ description: 为 PVZHE 对局制作信息展示与统计，例如右下角击杀
 
 输入：经过 mod-guide 的展示位置、统计口径、范围和恢复要求。输出：统计逻辑、HUD 和行为验证；纯展示不应修改游戏规则。
 
-读 [战斗配方](../../../docs/recipes/battle-hud.md) 和 `examples/FeatureLab/Features/KillCounter.cs`。该例按已发布僵尸卡牌配置识别僵尸类型、按死亡时阵营过滤，观察 character.lifecycle.v3 的 death-committed；不是玩家击杀归因器。
+0.36.0 的官方击败解锁有额外条件，自定义局统计先区分[统计口径](../../../docs/wiki/updates/0.36.0.md#关卡与卡片)。读 [战斗配方](../../../docs/recipes/battle-hud.md) 和 `examples/FeatureLab/Features/KillCounter.cs`。该例按已发布僵尸卡牌配置识别僵尸类型、按死亡时阵营过滤，观察 character.lifecycle.v3 的 death-committed；不是玩家击杀归因器。
 
 1. 区分确认死亡、near-death、destroyed/visual-exit、复活与读档。不要用离场事件计杀。先明确“所有死亡”或“玩家击杀”，后者需要额外来源归因配方，不能复用例子却宣称已支持。
 2. Initialize 建立订阅和数据 schema。新局 Ready 重置，Restored 从 Battle 数据恢复，忽略 SaveRestore/NetworkRestore 的伪新增事件。以实体身份和生命阶段去重，复活后再死亡是否计数应符合需求。

@@ -348,7 +348,7 @@ def review(path, strict, *, entry=None, release=None):
     for file, category, detail in issues:
         print(f"WARNING [{category}] {file} - {detail}", file=sys.stderr)
     if any(category == "网络通信" for _, category, _ in issues):
-        print("0.35.1 宿主会检查受限联网调用。类型引用仅供排查，0.35.0 默认仅提示。", file=sys.stderr)
+        print("0.35.1 和 0.36.0 宿主会检查受限联网调用。类型引用仅供排查，0.35.0 默认仅提示。", file=sys.stderr)
     if release and release.get("validatePackageArchive"):
         run("dotnet", PROBE, WORK / "references", "--validate-archive", path.resolve())
     if issues:
